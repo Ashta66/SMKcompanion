@@ -24,8 +24,8 @@ export default {
     try { input = await request.json(); } catch {
       return Response.json({ error: "Invalid JSON" }, { status: 400, headers: cors(allowed) });
     }
-    if (!env.KICK_CLIENT_ID || !env.KICK_CLIENT_SECRET) {
-      return Response.json({ error: "Worker secrets are not configured." }, { status: 503, headers: cors(allowed) });
+    if (!env.KICK_CLIENT_ID || !env.KICK_CLIENT_SECRET || !env.KICK_REDIRECT_URI) {
+      return Response.json({ error: "Worker secrets or redirect URI are not configured." }, { status: 503, headers: cors(allowed) });
     }
     const form = new URLSearchParams({
       client_id: env.KICK_CLIENT_ID,
@@ -38,8 +38,8 @@ export default {
         }
         form.set(key, input[key]);
       }
-      if (input.client_id !== env.KICK_CLIENT_ID) {
-        return Response.json({ error: "Client ID mismatch" }, { status: 400, headers: cors(allowed) });
+      if (input.client_id !== env.KICK_CLIENT_ID || input.redirect_uri !== env.KICK_REDIRECT_URI) {
+        return Response.json({ error: "Client ID or redirect URI mismatch" }, { status: 400, headers: cors(allowed) });
       }
       form.set("grant_type", "authorization_code");
     } else {
