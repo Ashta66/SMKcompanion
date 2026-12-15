@@ -17,6 +17,18 @@ export default {
     if (origin !== allowed) return new Response("Origin not allowed", { status: 403 });
     if (request.method === "OPTIONS") return new Response(null, { headers: cors(allowed) });
     const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/health") {
+      return Response.json({
+        ok: true,
+        worker: "smk-kick-auth",
+        configured: {
+          clientId: Boolean(env.KICK_CLIENT_ID),
+          clientSecret: Boolean(env.KICK_CLIENT_SECRET),
+          redirectUri: Boolean(env.KICK_REDIRECT_URI),
+          allowedOrigin: Boolean(env.ALLOWED_ORIGIN)
+        }
+      }, { headers: { ...cors(allowed), "Cache-Control": "no-store" } });
+    }
     if (request.method !== "POST" || !["/kick/token", "/kick/refresh"].includes(url.pathname)) {
       return Response.json({ error: "Not found" }, { status: 404, headers: cors(allowed) });
     }
