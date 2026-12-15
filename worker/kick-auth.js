@@ -14,10 +14,9 @@ export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     const allowed = env.ALLOWED_ORIGIN || "https://ashta66.github.io";
-    if (origin !== allowed) return new Response("Origin not allowed", { status: 403 });
-    if (request.method === "OPTIONS") return new Response(null, { headers: cors(allowed) });
     const url = new URL(request.url);
-    if (request.method === "GET" && url.pathname === "/health") {
+    // The health endpoint is safe to open directly in a browser (GET has no Origin header).
+    if (request.method === "GET" && url.pathname === "/health" && (!origin || origin === allowed)) {
       return Response.json({
         ok: true,
         worker: "smk-kick-auth",
@@ -29,6 +28,8 @@ export default {
         }
       }, { headers: { ...cors(allowed), "Cache-Control": "no-store" } });
     }
+    if (origin !== allowed) return new Response("Origin not allowed", { status: 403 });
+    if (request.method === "OPTIONS") return new Response(null, { headers: cors(allowed) });
     if (request.method !== "POST" || !["/kick/token", "/kick/refresh"].includes(url.pathname)) {
       return Response.json({ error: "Not found" }, { status: 404, headers: cors(allowed) });
     }
