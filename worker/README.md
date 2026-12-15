@@ -10,6 +10,7 @@ Cette passerelle garde le **Client Secret Kick hors du dépôt GitHub et du navi
    - `KICK_CLIENT_ID` : Client ID de ton application Kick (secret ou variable).
    - `KICK_CLIENT_SECRET` : Client Secret Kick (**Secret**, pas variable en clair).
    - `ALLOWED_ORIGIN` : `https://ashta66.github.io`
+   - `KICK_REDIRECT_URI` : `https://ashta66.github.io/SMKcompanion/chat.html` (doit correspondre exactement à l’URL enregistrée dans Kick)
 4. Déploie le Worker et copie son URL HTTPS.
 5. Dans SMK Companion → Connexion des chats, colle cette URL dans le champ Worker.
 
