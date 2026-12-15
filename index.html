@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10131d">
+<title>SMK Companion</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1018;--panel:#171c29;--panel2:#20283a;--line:#30394d;--text:#eef2ff;--muted:#a5afc5;--accent:#8b7cff;--good:#55d6a0;--warn:#ffc66d;--bad:#ff7887}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#25234b 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.5 system-ui,Segoe UI,sans-serif}
+header{padding:28px max(20px,calc((100% - 1120px)/2));border-bottom:1px solid var(--line);background:#0d1018cc}
+.brand{font-size:12px;letter-spacing:.18em;color:#b8adff;font-weight:800}.hero{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap}h1{font-size:clamp(28px,5vw,42px);margin:8px 0 4px}p{margin:5px 0;color:var(--muted)}main{max-width:1120px;margin:26px auto;padding:0 20px 50px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}.tab,button,select,input,textarea{font:inherit}.tab,button{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:9px 13px;border-radius:10px;cursor:pointer}.tab[aria-selected=true],button.primary{background:var(--accent);border-color:var(--accent);color:white}.tab:hover,button:hover{filter:brightness(1.12)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.panel{background:linear-gradient(145deg,#1b2130,#151a26);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}.panel h2{margin:0 0 12px;font-size:19px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{background:var(--panel2);padding:12px;border-radius:12px}.stat b{display:block;font-size:24px}.muted{color:var(--muted)}.quest{padding:14px 0;border-top:1px solid var(--line)}.quest:first-of-type{border-top:0}.quest strong{display:block}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.progress{height:7px;background:#30394d;border-radius:9px;overflow:hidden;margin:10px 0}.progress span{display:block;height:100%;background:var(--good)}.cmd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}code{background:#0d111b;padding:5px 8px;border-radius:7px;color:#c5bbff}.tag{font-size:12px;border-radius:20px;padding:3px 8px;background:#333c50;color:#dce4f7}.tag.ok{background:#174d3c;color:#8ef0c2}.tag.hyp{background:#51401f;color:#ffdc91}.tag.no{background:#512a34;color:#ffabb5}
+input,select,textarea{background:#0e1320;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:9px;width:100%}label{display:block;font-size:13px;color:var(--muted);margin:10px 0 5px}.formrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}textarea{min-height:78px;resize:vertical}.notice{border-left:3px solid var(--warn);padding:10px 13px;background:#332a1b;border-radius:8px;color:#ffe1a6;margin:14px 0}.log{border-top:1px solid var(--line);padding:10px 0}.hidden{display:none!important}.footer{margin-top:22px;font-size:12px;color:var(--muted)}button.small{padding:5px 9px;font-size:13px}.empty{color:var(--muted);padding:16px 0}@media(max-width:720px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,1fr)}.formrow{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="hero"><div><div class="brand">YOTOYCARRED · TWITCH / KICK</div><h1>SMK Companion</h1><p>Le carnet de bord de tes découvertes dans SMK.</p></div><div class="muted">Prototype local · V0.2</div></div></header>
+<main>
+<div class="stats">
+<div class="stat"><span class="muted">Quêtes suivies</span><b id="statQuests">3</b></div>
+<div class="stat"><span class="muted">Commandes connues</span><b id="statCommands">4</b></div>
+<div class="stat"><span class="muted">Observations</span><b id="statLogs">0</b></div>
+</div>
+<nav aria-label="Sections">
+<button class="tab" data-tab="dashboard" aria-selected="true">Vue d'ensemble</button><button class="tab" data-tab="quests" aria-selected="false">Énigmes</button><button class="tab" data-tab="commands" aria-selected="false">Commandes</button><button class="tab" data-tab="journal" aria-selected="false">Journal de tests</button><button class="tab" data-tab="settings" aria-selected="false">Sauvegarde</button>
+</nav>
+<section id="dashboard" class="view">
+<div class="grid">
+<article class="panel"><h2>À résoudre</h2><div id="dashQuests"></div></article>
+<article class="panel"><h2>Commandes repérées</h2><div id="dashCommands"></div><div class="notice">Une commande affichée ici n'est pas forcément confirmée pour toutes les situations. Note toujours le résultat réel en jeu.</div></article>
+</div>
+</section>
+<section id="quests" class="view hidden">
+<article class="panel"><h2>Suivi des énigmes</h2><p>Modifie la progression après avoir constaté une action validée dans le jeu.</p><div id="questList"></div></article>
+</section>
+<section id="commands" class="view hidden">
+<div class="grid"><article class="panel"><h2>Catalogue</h2><p>Les commandes visibles sur les captures de départ.</p><div id="commandList"></div></article>
+<article class="panel"><h2>Ajouter une commande</h2><form id="commandForm"><label for="cmdName">Commande</label><input id="cmdName" placeholder="!exemple" required pattern="![A-Za-z0-9_]+" /><label for="cmdDesc">Description / contexte</label><input id="cmdDesc" placeholder="Ce que tu penses qu'elle fait" /><label for="cmdStatus">Niveau de vérification</label><select id="cmdStatus"><option value="hyp">Hypothèse</option><option value="seen">Observée</option><option value="confirmed">Confirmée</option><option value="failed">Échec du test</option></select><button class="primary" type="submit" style="margin-top:12px">Ajouter</button></form></article></div>
+</section>
+<section id="journal" class="view hidden">
+<div class="grid"><article class="panel"><h2>Consigner un test</h2><form id="logForm"><label for="logAction">Action / commande testée</label><input id="logAction" placeholder="!pecher" required/><div class="formrow"><div><label for="logPlatform">Plateforme</label><select id="logPlatform"><option>Twitch</option><option>Kick</option><option>VOD / capture</option></select></div><div><label for="logResult">Résultat</label><select id="logResult"><option>Effet observé</option><option>Réponse du chat</option><option>Aucune réponse</option><option>Échec</option><option>À revoir</option></select></div></div><label for="logDetails">Détails exacts (message du jeu, lieu, conditions…)</label><textarea id="logDetails" placeholder="Décris exactement ce qui s'est passé."></textarea><button class="primary" type="submit" style="margin-top:12px">Enregistrer l'observation</button></form></article><article class="panel"><h2>Historique</h2><div id="logList"></div></article></div>
+</section>
+<section id="settings" class="view hidden">
+<article class="panel"><h2>Données locales</h2><p>Les données sont enregistrées dans le navigateur de cet appareil. Exporte régulièrement une sauvegarde JSON.</p><div class="row" style="margin-top:15px"><button class="primary" id="exportBtn">Exporter la sauvegarde</button><label class="small" style="margin:0">Importer un JSON <input type="file" id="importFile" accept="application/json"></label></div><div class="notice">Aucune connexion à Twitch ou Kick. Aucun identifiant, mot de passe ou jeton n'est demandé. Les boutons de commande ne font qu'afficher/copier du texte : ils n'envoient rien au chat.</div><p><a href="https://www.twitch.tv/yotoycarred" target="_blank" rel="noreferrer">Chaîne Twitch</a> · <a href="https://kick.com/yotoycarred" target="_blank" rel="noreferrer">Chaîne Kick</a></p></article>
+</section>
+<div class="footer">SMK Companion · Les hypothèses ne deviennent des faits qu'après observation vérifiable. Les énigmes et commandes sont modifiables au fil des découvertes.</div>
+</main>
+<script>
+const initial={quests:[
+{id:"fisher",name:"Le pêcheur",goal:5,done:0,clue:"Le lac est généreux avec ceux qui savent attendre. Rapporte-lui cinq preuves de ta patience."},
+{id:"mirror",name:"Le miroir",goal:3,done:0,clue:"Je suis un miroir que l'on traverse sans le briser. Passe trois fois à travers moi, par le haut, jamais par le bord."},
+{id:"bridge",name:"Sans pont",goal:5,done:0,clue:"On me franchit sans pont et on me quitte toujours mouillé. Cinq fois, fends-moi d'une rive à l'autre."}],
+commands:[
+{name:"!pecher",desc:"Commande visible sur la capture de départ",status:"seen"},
+{name:"!cueillir",desc:"Commande visible sur la capture de départ",status:"seen"},
+{name:"!miner",desc:"Commande visible sur la capture de départ",status:"seen"},
+{name:"!planter",desc:"Commande visible sur la capture de départ",status:"seen"}],logs:[]};
+let data;try{data=JSON.parse(localStorage.getItem("smk-companion-v02"))||initial}catch{data=initial}
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function save(){localStorage.setItem("smk-companion-v02",JSON.stringify(data));render()}
+const statusLabel={hyp:"Hypothèse",seen:"Observée",confirmed:"Confirmée",failed:"Échec du test"};
+function badge(s){return '<span class="tag '+(s==="confirmed"?"ok":s==="hyp"?"hyp":s==="failed"?"no":"")+'">'+statusLabel[s]+'</span>'}
+function questHTML(q,editable){return '<div class="quest"><div class="row"><strong>'+esc(q.name)+'</strong><span>'+q.done+' / '+q.goal+'</span></div><div class="progress"><span style="width:'+Math.min(100,q.done/q.goal*100)+'%"></span></div><p>'+esc(q.clue)+'</p>'+(editable?'<div class="row"><button class="small" data-q="'+q.id+'" data-d="-1">−</button><button class="small" data-q="'+q.id+'" data-d="1">+1 validé</button></div>':'')+'</div>'}
+function cmdHTML(c){return '<div class="cmd"><code>'+esc(c.name)+'</code><span class="muted">'+esc(c.desc)+'</span>'+badge(c.status)+'<button class="small" data-copy="'+esc(c.name)+'">Copier</button></div>'}
+function render(){
+$("#statQuests").textContent=data.quests.length;$("#statCommands").textContent=data.commands.length;$("#statLogs").textContent=data.logs.length;
+$("#dashQuests").innerHTML=data.quests.map(q=>questHTML(q,false)).join("");
+$("#dashCommands").innerHTML=data.commands.slice(0,5).map(cmdHTML).join("")||'<p class="empty">Aucune commande.</p>';
+$("#questList").innerHTML=data.quests.map(q=>questHTML(q,true)).join("");
+$("#commandList").innerHTML=data.commands.map(cmdHTML).join("")||'<p class="empty">Aucune commande.</p>';
+$("#logList").innerHTML=data.logs.length?data.logs.slice().reverse().map(l=>'<div class="log"><div class="row"><strong>'+esc(l.action)+'</strong><span class="tag">'+esc(l.result)+'</span></div><p>'+esc(l.platform)+' · '+esc(l.date)+'</p><p>'+esc(l.details||"Aucun détail ajouté.")+'</p></div>').join(""):'<p class="empty">Aucune observation enregistrée.</p>';
+}
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-selected",String(x===b)));document.querySelectorAll(".view").forEach(v=>v.classList.toggle("hidden",v.id!==b.dataset.tab))}));
+document.addEventListener("click",e=>{const q=e.target.closest("[data-q]");if(q){const item=data.quests.find(x=>x.id===q.dataset.q);item.done=Math.max(0,Math.min(item.goal,item.done+Number(q.dataset.d)));save()}const c=e.target.closest("[data-copy]");if(c){navigator.clipboard?.writeText(c.dataset.copy).then(()=>{c.textContent="Copié !";setTimeout(()=>c.textContent="Copier",1100)}).catch(()=>alert(c.dataset.copy))}});
+$("#commandForm").addEventListener("submit",e=>{e.preventDefault();const name=$("#cmdName").value.trim();if(data.commands.some(c=>c.name.toLowerCase()===name.toLowerCase()))return alert("Cette commande existe déjà.");data.commands.push({name,desc:$("#cmdDesc").value.trim(),status:$("#cmdStatus").value});e.target.reset();save()});
+$("#logForm").addEventListener("submit",e=>{e.preventDefault();data.logs.push({action:$("#logAction").value.trim(),platform:$("#logPlatform").value,result:$("#logResult").value,details:$("#logDetails").value.trim(),date:new Date().toLocaleString("fr-FR")});e.target.reset();save()});
+$("#exportBtn").addEventListener("click",()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="smk-companion-backup.json";a.click();URL.revokeObjectURL(url)});
+$("#importFile").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.quests)||!Array.isArray(d.commands)||!Array.isArray(d.logs))throw Error();data=d;save();alert("Sauvegarde importée.")}catch{alert("Fichier de sauvegarde invalide.")}e.target.value=""});
+render();
+</script>
+</body></html>
