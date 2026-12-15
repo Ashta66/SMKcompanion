@@ -25,7 +25,9 @@ export default {
           clientSecret: Boolean(env.KICK_CLIENT_SECRET),
           redirectUri: Boolean(env.KICK_REDIRECT_URI),
           allowedOrigin: Boolean(env.ALLOWED_ORIGIN)
-        }
+        },
+        // Names only: never expose binding values or secrets.
+        bindingNames: Object.keys(env).sort()
       }, { headers: { ...cors(allowed), "Cache-Control": "no-store" } });
     }
     if (origin !== allowed) return new Response("Origin not allowed", { status: 403 });
