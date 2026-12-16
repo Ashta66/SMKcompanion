@@ -1,33 +1,46 @@
 # Passerelle OAuth Kick — SMK Companion
 
-Cette passerelle garde le **Client Secret Kick hors du dépôt GitHub et du navigateur**. Elle n'envoie aucun message de chat.
+Cette passerelle conserve le **Client Secret Kick côté Cloudflare**. Ne jamais le placer dans GitHub, dans le navigateur ou dans une conversation.
 
-## Déploiement gratuit sur Cloudflare Workers
+## Configuration et déploiement
 
-1. Crée un Worker depuis le tableau de bord Cloudflare.
-2. Copie le contenu de `kick-auth.js` dans son éditeur.
-3. Dans **Settings → Variables and Secrets**, ajoute :
-   - `KICK_CLIENT_ID` : Client ID de ton application Kick (secret ou variable).
-   - `KICK_CLIENT_SECRET` : Client Secret Kick (**Secret**, pas variable en clair).
-   - `ALLOWED_ORIGIN` : `https://ashta66.github.io`
-   - `KICK_REDIRECT_URI` : `https://ashta66.github.io/SMKcompanion/chat.html` (doit correspondre exactement à l’URL enregistrée dans Kick)
-4. Déploie le Worker et copie son URL HTTPS.
-5. Dans SMK Companion → Connexion des chats, colle cette URL dans le champ Worker.
+La configuration du Worker est versionnée dans `wrangler.toml` afin que chaque déploiement Wrangler conserve les variables et la liaison KV nécessaires.
+
+Depuis le dossier `worker/` du dépôt :
+
+```bash
+npx wrangler deploy
+```
+
+**Important :** ne pas coller le code dans l'éditeur rapide Cloudflare et ne pas déployer avec Wrangler sans ce fichier de configuration. Un déploiement sans configuration peut remplacer la version active par une version sans ses liaisons et provoquer l'erreur « Failed to fetch ».
+
+Le secret `KICK_CLIENT_SECRET` doit rester configuré dans **Workers & Pages → smk-kick-auth → Settings → Variables and Secrets** avec le type **Secret**. Il n'est volontairement pas écrit dans `wrangler.toml`. Ne pas le supprimer. Si Cloudflare indique qu'il manque réellement, le rétablir avec :
+
+```bash
+npx wrangler secret put KICK_CLIENT_SECRET
+```
+
+Les valeurs non secrètes et la liaison KV sont déjà déclarées dans `wrangler.toml` :
+- `KICK_CLIENT_ID`
+- `ALLOWED_ORIGIN`
+- `KICK_REDIRECT_URI`
+- `KICK_CHAT_KV`
 
 ## Application Kick
 
 Dans le portail développeur Kick, enregistre exactement comme Redirect URL :
 `https://ashta66.github.io/SMKcompanion/chat.html`
 
-Active les scopes nécessaires : `user:read` et `events:subscribe`. Le code demande uniquement ces autorisations. L'échange OAuth est effectué par le Worker via `/kick/token`.
+Les autorisations demandées par l'application sont définies dans `chat.html`. L'échange OAuth est effectué par le Worker via `/kick/token`.
 
-## Limites de cette première version
+## Fonctionnement
 
-- Le Worker échange le code OAuth et renvoie le jeton à la session du navigateur. Les jetons sont conservés dans `sessionStorage` uniquement et disparaissent à la fermeture de la session.
+- Le Worker échange le code OAuth et renvoie le jeton à la session du navigateur.
+- Les jetons sont conservés dans `sessionStorage` uniquement et disparaissent à la fermeture de la session.
 - Aucun jeton ni secret n'est journalisé.
-- La lecture du chat Kick en direct n'est pas encore activée : elle demande la création et la validation de l'abonnement événementiel Kick et de son endpoint de réception. Ne pas remplacer cette étape par un endpoint ou un type d'événement supposé.
-- Twitch est connecté directement via EventSub WebSocket avec `user:read:chat`. L'abonnement peut échouer si le compte lié ne peut pas rejoindre le chat de la chaîne.
+- La lecture du chat Kick dépend de la validation de l'abonnement événementiel et de la réception des webhooks.
+- Twitch est connecté directement via EventSub WebSocket.
 
 ## Sécurité
 
-Ne jamais coller le Client Secret Kick dans GitHub, dans un champ du site ou dans une conversation. Ne pas activer `chat:write` : SMK Companion est en lecture seule.
+Ne jamais coller le Client Secret Kick dans GitHub, dans un champ du site ou dans une conversation. Ne jamais publier un Worker sans ses liaisons configurées.
