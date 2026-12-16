@@ -73,7 +73,7 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 .barbe-status{font-size:13px;color:#e9c99c}
 .barbe-counter{font-variant-numeric:tabular-nums;font-weight:800;color:#ffd18b}
 @media(max-width:560px){.barbe-actions button{flex:1 1 100%}}
-</style></head><body>
+.barbe-sound-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:12px 0}.barbe-sound-status{font-size:12px;color:#e9c99c}.barbe-sound-row button{font-size:12px}.barbe-sound-row button.sound-on{background:#65451f;border-color:#d39a4e}.barbe-sound-row button.sound-stop{background:#512a34;border-color:#a94c5b}</style></head><body>
 <header class="site-header"><div class="header-inner"><div><div class="brand">SMK COMPANION <span>／ YOTOYCARRED</span></div><h1>Le salon de discussion</h1><p>Deux plateformes, un seul espace de suivi.</p></div><a class="back" href="./index.html">← Compagnon</a></div></header>
 <main>
 <div class="privacy-note"><span class="privacy-mark">●</span> Connexions sécurisées · Autorisations conservées dans cette session</div>
@@ -116,6 +116,11 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
  <div class="barbe-controls">
   <label class="barbe-toggle"><input type="checkbox" id="barbeAuto"> Activer la défense automatique</label>
   <span class="barbe-status" id="barbeDetail">Surveillance désactivée. Le lancement manuel reste disponible.</span>
+ </div>
+ <div class="barbe-sound-row">
+  <span class="barbe-sound-status" id="barbeSoundStatus">Alerte sonore désactivée</span>
+  <button id="barbeSoundToggle">Activer l'alerte sonore</button>
+  <button class="sound-stop" id="barbeSoundStop" disabled>Couper le son</button>
  </div>
  <div class="barbe-actions">
   <button class="primary" id="barbeManualTwitch">Lancer les 3 actions sur Twitch</button>
@@ -194,9 +199,43 @@ window.addEventListener("beforeunload",()=>{for(const t of harvestTimers.values(
 
 
 /* Barbe Noire: detect attack announcements and defend with three paced actions */
-const barbeState={auto:false,running:false,lastTrigger:new Map(),events:new Set()};
+const barbeState={auto:false,running:false,lastTrigger:new Map(),events:new Set(),soundEnabled:false,alarmActive:false,alarmMuted:false,audioContext:null,alarmTimer:null};
 const barbeSequence=["!fouet barbe","!etoileninja barbe","!fouet barbe"];
 function barbeLog(message,kind=""){harvestLog("🏴‍☠️ Barbe Noire · "+message,kind)}
+function barbeEnsureAudio(){
+ const AudioCtx=window.AudioContext||window.webkitAudioContext;
+ if(!AudioCtx)throw Error("La lecture audio n'est pas prise en charge par ce navigateur.");
+ if(!barbeState.audioContext)barbeState.audioContext=new AudioCtx();
+ if(barbeState.audioContext.state==="suspended")return barbeState.audioContext.resume();
+ return Promise.resolve();
+}
+function barbeBeep(){
+ const ctx=barbeState.audioContext;if(!ctx||ctx.state!=="running")return;
+ const osc=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime;
+ osc.type="sawtooth";osc.frequency.setValueAtTime(740,now);osc.frequency.setValueAtTime(590,now+.16);
+ gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.13,now+.025);gain.gain.exponentialRampToValueAtTime(.0001,now+.28);
+ osc.connect(gain);gain.connect(ctx.destination);osc.start(now);osc.stop(now+.3);
+}
+function barbeStartAlarm(){
+ if(!barbeState.soundEnabled||barbeState.alarmActive||barbeState.alarmMuted)return;
+ barbeEnsureAudio().then(()=>{
+  if(!barbeState.soundEnabled||barbeState.alarmMuted)return;
+  barbeState.alarmActive=true;barbeBeep();barbeState.alarmTimer=setInterval(barbeBeep,850);
+  $("#barbeSoundStatus").textContent="🔊 Barbe Noire t'attaque : alerte sonore en cours";
+  $("#barbeSoundStop").disabled=false;
+ }).catch(e=>{$("#barbeSoundStatus").textContent=e.message});
+}
+function barbeStopAlarm(mute=false){
+ if(barbeState.alarmTimer)clearInterval(barbeState.alarmTimer);
+ barbeState.alarmTimer=null;barbeState.alarmActive=false;
+ if(mute)barbeState.alarmMuted=true;
+ $("#barbeSoundStop").disabled=true;
+ $("#barbeSoundStatus").textContent=barbeState.soundEnabled?(mute?"Alerte coupée pour cette attaque":"Alerte sonore activée · en attente d'une attaque"):"Alerte sonore désactivée";
+}
+function barbeIsAttackEnd(message){
+ const t=message.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
+ return /barbe\\s*noire|barbenoire/.test(t)&&/(s'enfuit|fuit|a fui|est parti|disparait|a disparu|repousse|a ete repousse|attaque est terminee|n'attaque plus|a cesse d'attaquer|vaincu)/.test(t);
+}
 function barbeIsAttackAnnouncement(message){
  const t=message.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
  const hasName=/barbe\\s*noire|barbenoire/.test(t);
@@ -261,6 +300,17 @@ $("#barbeAuto").addEventListener("change",e=>{
  status("#barbeStatus",barbeState.auto?"Surveillance active":"Surveillance inactive",barbeState.auto?"ok":"wait");
  $("#barbeDetail").textContent=barbeState.auto?"Détection activée sur Twitch et Kick. Défense lancée uniquement à l'annonce d'une attaque.":"Surveillance désactivée. Le lancement manuel reste disponible.";
 });
+$("#barbeSoundToggle").onclick=async()=>{
+ try{
+  await barbeEnsureAudio();
+  barbeState.soundEnabled=!barbeState.soundEnabled;
+  $("#barbeSoundToggle").textContent=barbeState.soundEnabled?"Désactiver l'alerte sonore":"Activer l'alerte sonore";
+  $("#barbeSoundToggle").classList.toggle("sound-on",barbeState.soundEnabled);
+  if(!barbeState.soundEnabled)barbeStopAlarm(false);
+  else $("#barbeSoundStatus").textContent="Alerte sonore activée · en attente d'une attaque";
+ }catch(e){$("#barbeSoundStatus").textContent=e.message}
+};
+$("#barbeSoundStop").onclick=()=>barbeStopAlarm(true);
 $("#barbeManualTwitch").onclick=()=>launchBarbeDefense("twitch");
 $("#barbeManualKick").onclick=()=>launchBarbeDefense("kick");
 \n</script></body></html>
