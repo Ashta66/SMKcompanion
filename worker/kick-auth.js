@@ -6,7 +6,7 @@
 const cors = origin => ({
   "Access-Control-Allow-Origin": origin,
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
   "Vary": "Origin"
 });
 let cachedKickKey;
@@ -102,6 +102,26 @@ export default {
       return json({ messages: items.filter(x => x && x.receivedAt > after).sort((a,b) => a.receivedAt-b.receivedAt) }, 200, headers);
     }
 
+    if (request.method === "POST" && url.pathname === "/kick/send") {
+      let input;
+      try { input = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400, headers); }
+      const authorization = request.headers.get("Authorization") || "";
+      if (!/^Bearer\s+\S+$/i.test(authorization)) return json({ error: "A Kick user access token is required." }, 401, headers);
+      const broadcasterId = Number(input.broadcaster_user_id);
+      const content = typeof input.content === "string" ? input.content.trim() : "";
+      if (!Number.isSafeInteger(broadcasterId) || broadcasterId <= 0 || !/^!(buisson|cueillir|miner|dodo|danse|jesus)$/i.test(content)) return json({ error: "Invalid harvest command or broadcaster ID." }, 400, headers);
+      try {
+        const upstream = await fetch("https://api.kick.com/public/v1/chat", {
+          method: "POST",
+          headers: { "Authorization": authorization, "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify({ type: "user", broadcaster_user_id: broadcasterId, content })
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        return json(upstream.ok ? payload : { error: payload.message || "Kick chat send failed.", details: payload }, upstream.status, headers);
+      } catch {
+        return json({ error: "Could not reach Kick chat API." }, 502, headers);
+      }
+    }
     if (request.method === "POST" && url.pathname === "/kick/subscribe") {
       let input;
       try { input = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400, headers); }
