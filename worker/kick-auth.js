@@ -73,7 +73,7 @@ export default {
       if (duplicate) return json({ ok: true, duplicate: true });
       let payload;
       try { payload = JSON.parse(rawBody); } catch { return json({ error: "Invalid JSON" }, 400); }
-      if (!payload || typeof payload !== "object" || !payload.message_id) return json({ error: "Unexpected chat payload" }, 400);
+      if (!payload || typeof payload !== "object" || !payload.message_id || !payload.sender || typeof payload.sender.username !== "string" || typeof payload.content !== "string") return json({ error: "Unexpected chat payload" }, 400);
       const item = {
         id,
         receivedAt: Date.now(),
@@ -92,7 +92,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/kick/messages") {
       if (!env.KICK_CHAT_KV) return json({ error: "Chat storage is not configured" }, 503, headers);
       const after = Number(url.searchParams.get("after") || 0);
-      const listed = await env.KICK_CHAT_KV.list({ prefix: "msg:", limit: 100 });
+      const listed = await env.KICK_CHAT_KV.list({ prefix: "msg:", limit: 1000 });
       const items = await Promise.all(listed.keys.map(async entry => {
         const value = await env.KICK_CHAT_KV.get(entry.name);
         return value ? JSON.parse(value) : null;
