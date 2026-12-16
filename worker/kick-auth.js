@@ -132,7 +132,44 @@ export default {
         if (!upstream.ok) {
           return json({ error: payload.message || "Kick subscription failed", details: payload, broadcaster: { user_id: broadcasterId, name: profile?.name || null } }, upstream.status, headers);
         }
-        return json({ ...payload, broadcaster: { user_id: broadcasterId, name: profile?.name || null } }, 200, headers);
+
+        // A 200 from POST is not proof that Kick persisted the subscription.
+        // Verify it through the official listing endpoint before reporting success.
+        let verification = { checked: false, registered: false, count: null, subscriptionIds: [], error: null };
+        try {
+          const checkUrl = new URL("https://api.kick.com/public/v1/events/subscriptions");
+          checkUrl.searchParams.set("broadcaster_user_id", String(broadcasterId));
+          const checkResponse = await fetch(checkUrl, {
+            headers: { "Authorization": "Bearer " + input.access_token, "Accept": "application/json" }
+          });
+          const checkPayload = await checkResponse.json().catch(() => ({}));
+          if (!checkResponse.ok) {
+            verification.error = "Kick accepted the request but its subscription list could not be checked (HTTP " + checkResponse.status + ").";
+          } else {
+            const rows = Array.isArray(checkPayload.data) ? checkPayload.data : [];
+            const matches = rows.filter(item =>
+              Number(item.broadcaster_user_id) === Number(broadcasterId) &&
+              (item.event === "chat.message.sent" || item.name === "chat.message.sent") &&
+              Number(item.version) === 1 &&
+              (!item.method || item.method === "webhook")
+            );
+            verification = {
+              checked: true,
+              registered: matches.length > 0,
+              count: rows.length,
+              subscriptionIds: matches.map(item => item.id || item.subscription_id).filter(Boolean),
+              error: null
+            };
+          }
+        } catch {
+          verification.error = "Kick accepted the request but the subscription list could not be reached.";
+        }
+
+        return json({
+          ...payload,
+          broadcaster: { user_id: broadcasterId, name: profile?.name || null },
+          verification
+        }, 200, headers);
       } catch (error) {
         return json({ error: "Could not reach Kick Events API.", details: String(error?.message || error) }, 502, headers);
       }
