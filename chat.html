@@ -5,29 +5,63 @@
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#25234b 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.5 system-ui,Segoe UI,sans-serif}header{padding:24px clamp(16px,3vw,48px);border-bottom:1px solid var(--line)}main{width:100%;max-width:none;margin:25px 0;padding:0 clamp(16px,3vw,48px) 50px}h1{font-size:clamp(28px,5vw,40px);margin:7px 0}h2{font-size:19px;margin:0 0 12px}.brand{font-size:12px;letter-spacing:.18em;color:#b8adff;font-weight:800}p,.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.panel{background:linear-gradient(145deg,#1b2130,#151a26);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0;margin-bottom:15px}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.status{border-radius:20px;padding:4px 9px;background:#333c50;font-size:12px}.status.ok{background:#174d3c;color:#8ef0c2}.status.wait{background:#51401f;color:#ffdc91}.status.bad{background:#512a34;color:#ffabb5}button,input{font:inherit}button{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:9px 13px;border-radius:10px;cursor:pointer}button.primary{background:var(--accent);border-color:var(--accent)}button:disabled{opacity:.45;cursor:not-allowed}input{width:100%;background:#0e1320;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px}label{display:block;color:var(--muted);font-size:13px;margin:11px 0 5px}.notice{border-left:3px solid var(--warn);padding:10px 13px;background:#332a1b;border-radius:8px;color:#ffe1a6;margin:13px 0}.feed{height:390px;overflow:auto;background:#0b0f18;border:1px solid var(--line);border-radius:12px;padding:10px}.msg{padding:8px 6px;border-bottom:1px solid #252c3b;overflow-wrap:anywhere}.msg small{color:var(--muted)}.empty{color:var(--muted);padding:22px;text-align:center}.platform{font-weight:800}.formrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}.back{color:#c5bbff;text-decoration:none}.hidden{display:none!important}@media(max-width:740px){.grid{grid-template-columns:1fr}.formrow{grid-template-columns:1fr}}
 
 .harvest-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.harvest-card{background:#111725;border:1px solid var(--line);border-radius:13px;padding:14px}.harvest-card h3{margin:0 0 5px;font-size:16px}.harvest-card code{color:#c9c0ff;font-size:17px;font-weight:800}.harvest-card .toolbar{margin:10px 0 0}.harvest-card .auto-row{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--muted);font-size:13px}.harvest-card .auto-row input{width:auto}.harvest-card input.interval{width:78px;padding:6px}.harvest-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.harvest-log{max-height:180px;overflow:auto;background:#0b0f18;border:1px solid var(--line);border-radius:10px;padding:10px}.harvest-log p{margin:5px 0;font-size:13px}.consent{background:#342a1b;border:1px solid #6a542d;border-radius:10px;padding:12px;color:#ffe1a6}.harvest-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.harvest-card{background:#111725;border:1px solid var(--line);border-radius:13px;padding:13px;min-width:0}.harvest-card h4{margin:0;font-size:15px}.harvest-card code{color:#c9c0ff;font-size:16px;font-weight:800}.harvest-card .toolbar{margin:9px 0 0}.harvest-card .auto-row{display:flex;align-items:center;gap:8px;margin-top:9px;color:var(--muted);font-size:13px}.harvest-card .auto-row input{width:auto}.harvest-card input.interval{width:72px;padding:6px}.harvest-dual-actions,.harvest-platform-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}.platform-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}.platform-harvest{border:1px solid var(--line);border-radius:15px;padding:16px;min-width:0;background:#121826}.twitch-harvest{border-top:3px solid #9b83ff}.kick-harvest{border-top:3px solid #53d69a}.platform-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.platform-heading h3{margin:3px 0 0;font-size:22px}.platform-kicker{font-size:10px;letter-spacing:.15em;color:var(--muted);font-weight:800}.platform-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}.twitch-dot{background:#a78bfa}.kick-dot{background:#53d69a}.harvest-card .dual-send{width:100%;margin-top:8px;background:#28233d;border-color:#554a83}.harvest-log{max-height:180px;overflow:auto;background:#0b0f18;border:1px solid var(--line);border-radius:10px;padding:10px}.harvest-log p{margin:5px 0;font-size:13px}.consent{background:#342a1b;border:1px solid #6a542d;border-radius:10px;padding:12px;color:#ffe1a6}@media(max-width:900px){.platform-panels{grid-template-columns:1fr}}@media(max-width:560px){.harvest-grid{grid-template-columns:1fr}.harvest-dual-actions button,.harvest-platform-actions button{flex:1 1 100%}}
-</style></head><body>
-<header><div class="brand">YOTOYCARRED · TWITCH / KICK</div><h1>Connexion des chats</h1><p>Relie tes comptes et observe les messages dans un tableau de bord commun.</p><a class="back" href="./index.html">← Retour au compagnon</a></header>
-<main>
-<div class="notice"><b>Confidentialité :</b> les autorisations sont demandées directement par Twitch et Kick. Les jetons restent dans la session de ce navigateur et ne sont jamais écrits dans le dépôt. La lecture seule est activée : aucun message ne sera envoyé.</div>
-<section class="grid">
-<article class="panel"><div class="row"><h2><span style="color:#a98cff">Twitch</span></h2><span id="twStatus" class="status">Non connecté</span></div>
-<p>Connexion officielle PKCE. Autorisation minimale demandée : <code>user:read:chat</code>.</p>
-<label for="twClient">Client ID de ton application Twitch</label><input id="twClient" placeholder="Client ID Twitch">
-<label for="twChannel">Chaîne à observer</label><input id="twChannel" value="yotoycarred">
-<div class="toolbar"><button class="primary" id="twConnect">Lier mon compte Twitch</button><button id="twDisconnect">Déconnecter</button></div><p id="twInfo" class="muted">L'URL de redirection à enregistrer dans la console Twitch est l'adresse exacte de cette page.</p>
-</article>
-<article class="panel"><div class="row"><h2><span style="color:#55d6a0">Kick</span></h2><span id="kiStatus" class="status">Non connecté</span></div>
-<p>Connexion OAuth 2.1 avec PKCE. L'échange du code doit passer par une passerelle privée.</p>
-<label for="kiClient">Client ID de ton application Kick</label><input id="kiClient" value="01M9XX9KCMZ2PKBPD44NQP51TZ" placeholder="Client ID Kick">
-<label for="kiChannel">Chaîne Kick à observer</label><input id="kiChannel" value="yotoycarred" placeholder="Nom de la chaîne Kick">
-<label for="kiWorker">URL de ta passerelle Cloudflare Worker</label><input id="kiWorker" value="https://smk-kick-auth.ashta66.workers.dev" placeholder="URL du Worker">
-<div class="toolbar"><button class="primary" id="kiConnect">Lier mon compte Kick</button><button id="kiSubscribe" disabled>Activer la réception du chat</button><button id="kiDisconnect">Déconnecter</button></div><p id="kiInfo" class="muted">Le Client Secret Kick sera configuré uniquement dans les secrets du Worker, jamais ici.</p>
-</article></section>
-<section class="panel"><div class="row"><h2>Flux commun</h2><span id="liveStatus" class="status wait">En attente de connexion</span></div><p>Les messages Twitch apparaîtront ici dès que l'autorisation et l'abonnement EventSub auront réussi.</p>
-<div class="toolbar"><button class="primary" id="startRead" disabled>Démarrer la lecture Twitch</button><button id="stopRead">Arrêter</button><button id="clearFeed">Vider l'affichage</button></div>
-<div class="feed" id="feed" aria-live="polite"><div class="empty">Aucun message reçu pour le moment.</div></div>
-</section>
 
+/* Refined dashboard layout */
+:root{--bg:#101116;--panel:#191a21;--panel2:#242630;--line:#343640;--text:#f2f0eb;--muted:#a6a4ad;--accent:#a99af4;--good:#70d5a5}
+body{background:#101116;color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.005em}
+.site-header{padding:25px clamp(16px,3vw,48px) 22px;background:#15161c;border-bottom:1px solid #30313a}
+.header-inner{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;max-width:none}
+.brand{color:#c3b9ff;font-size:11px;letter-spacing:.16em}.brand span{color:#777783}
+h1{font-size:clamp(25px,3vw,34px);font-weight:650;letter-spacing:-.035em;margin:8px 0 2px}
+.site-header p{margin:0;font-size:14px}.back{font-size:13px;color:#c5bbff}
+main{margin:20px 0 38px}
+.privacy-note{display:flex;align-items:center;gap:9px;color:#aaa8b1;font-size:12px;padding:0 2px 13px}
+.privacy-mark{color:#70d5a5;font-size:9px}
+.connection-grid{gap:12px;align-items:start}
+.connection-card{padding:14px 16px 12px;margin-bottom:12px;border-radius:12px;background:#191a21;border-color:#343640;box-shadow:0 5px 18px #00000018}
+.connection-card h2{font-size:17px;font-weight:650;margin:0}
+.twitch-card{border-left:3px solid #9b83ff}.kick-card{border-left:3px solid #53c994}
+.connection-fields{display:grid;grid-template-columns:1.2fr 1fr;gap:9px;margin-top:8px}
+.kick-fields{grid-template-columns:1fr .8fr 1.5fr}
+.connection-card label{margin:0 0 4px;font-size:11px;letter-spacing:.035em;text-transform:uppercase;color:#92919b}
+.connection-card input{padding:8px 10px;font-size:13px;height:36px;background:#111218;border-color:#343640}
+.connection-card .toolbar{margin:10px 0 2px;gap:7px}
+.connection-card button{padding:7px 11px;font-size:12px;border-radius:8px}
+.connection-card button.primary{background:#8170d4;border-color:#8170d4;color:#fff}
+.connection-info{font-size:11px;margin:6px 0 0;min-height:16px}
+.platform-dot{width:8px;height:8px;margin-right:8px}
+.panel{background:#191a21;border-color:#343640;border-radius:13px;box-shadow:0 7px 24px #00000018}
+#harvestPanel{padding:19px}
+#harvestPanel>p{font-size:13px}
+.platform-harvest{background:#15171e;border-color:#363741;border-radius:12px}
+.harvest-card{background:#1b1d26;border-color:#373944;border-radius:10px}
+.harvest-card button{font-size:12px}
+.harvest-card .dual-send{background:#272432;border-color:#514969}
+.harvest-log,.feed{background:#111218;border-color:#343640}
+.msg{border-bottom-color:#2a2b34}
+#feed{height:420px}
+#feed .empty{padding:35px 20px}
+#analysis{font-size:13px}
+#signals p{font-size:12px;border-bottom:1px solid #30313a;padding:6px 0;margin:0}
+button{transition:background .15s ease,border-color .15s ease,transform .15s ease}
+button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
+.status{font-size:11px;letter-spacing:.01em}
+@media(max-width:900px){.kick-fields{grid-template-columns:1fr 1fr}.worker-field{grid-column:1/-1}}
+@media(max-width:640px){.header-inner{align-items:flex-start;flex-direction:column}.connection-fields,.kick-fields{grid-template-columns:1fr 1fr}.connection-card .toolbar button{flex:1}.privacy-note{font-size:11px}}
+
+</style></head><body>
+<header class="site-header"><div class="header-inner"><div><div class="brand">SMK COMPANION <span>／ YOTOYCARRED</span></div><h1>Le salon de discussion</h1><p>Deux plateformes, un seul espace de suivi.</p></div><a class="back" href="./index.html">← Compagnon</a></div></header>
+<main>
+<div class="privacy-note"><span class="privacy-mark">●</span> Connexions sécurisées · Autorisations conservées dans cette session</div>
+<section class="grid connection-grid">
+<article class="panel connection-card twitch-card"><div class="row"><h2><span class="platform-dot twitch-dot"></span>Twitch</h2><span id="twStatus" class="status">Non connecté</span></div>
+<div class="connection-fields"><div><label for="twClient">Client ID</label><input id="twClient" placeholder="Client ID Twitch"></div><div><label for="twChannel">Chaîne</label><input id="twChannel" value="yotoycarred"></div></div>
+<div class="toolbar"><button class="primary" id="twConnect">Connecter Twitch</button><button id="twDisconnect">Déconnecter</button></div><p id="twInfo" class="connection-info muted">Autorisation sécurisée via Twitch.</p>
+</article>
+<article class="panel connection-card kick-card"><div class="row"><h2><span class="platform-dot kick-dot"></span>Kick</h2><span id="kiStatus" class="status">Non connecté</span></div>
+<div class="connection-fields kick-fields"><div><label for="kiClient">Client ID</label><input id="kiClient" value="01M9XX9KCMZ2PKBPD44NQP51TZ" placeholder="Client ID Kick"></div><div><label for="kiChannel">Chaîne</label><input id="kiChannel" value="yotoycarred" placeholder="Nom de la chaîne Kick"></div><div class="worker-field"><label for="kiWorker">Passerelle</label><input id="kiWorker" value="https://smk-kick-auth.ashta66.workers.dev" placeholder="URL du Worker"></div></div>
+<div class="toolbar"><button class="primary" id="kiConnect">Connecter Kick</button><button id="kiSubscribe" disabled>Activer le chat</button><button id="kiDisconnect">Déconnecter</button></div><p id="kiInfo" class="connection-info muted">Compte Kick prêt à être lié.</p>
+</article></section>
 <section class="panel" id="harvestPanel">
 <div class="row"><h2>Centre de récolte</h2><span id="harvestStatus" class="status wait">Automatisation désactivée</span></div>
 <p>Commandes indépendantes pour chaque plateforme. Tu peux aussi envoyer une même commande, ou toute la série, sur Twitch et Kick en même temps.</p>
@@ -53,7 +87,10 @@
 <p class="muted" style="font-size:12px">Les commandes sont envoyées sous ton compte connecté, pas sous celui du diffuseur. Pour l'automatisation, garde cette page ouverte.</p>
 </section>
 <section class="panel"><h2>Analyse automatique</h2><p id="analysis">Les messages seront classés ici : commandes, réponses du jeu, indices possibles et conversations ordinaires. Les déductions resteront des hypothèses tant qu'elles ne seront pas vérifiées.</p><div id="signals"></div></section>
-<section class="panel"><h2>Configuration nécessaire</h2><ol><li>Créer une application Twitch dans le <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noreferrer">portail développeur Twitch</a> et enregistrer l'URL de cette page comme OAuth Redirect URL.</li><li>Créer une application Kick dans le <a href="https://kick.com/settings/developer" target="_blank" rel="noreferrer">portail développeur Kick</a>, avec la même URL de redirection, puis configurer le Worker décrit dans <code>worker/README.md</code>.</li><li>Pour Twitch, autoriser le compte qui rejoint le chat de la chaîne. Le compte connecté doit avoir accès au chat visé.</li></ol><p class="muted">État actuel : l'interface et le flux Twitch sont préparés. Kick peut être authentifié après configuration du Worker ; la réception en direct de son chat reste à raccorder à son mécanisme officiel d'événements et à tester.</p></section>
+<section class="panel"><div class="row"><h2>Flux commun</h2><span id="liveStatus" class="status wait">En attente de connexion</span></div><p>Les messages Twitch apparaîtront ici dès que l'autorisation et l'abonnement EventSub auront réussi.</p>
+<div class="toolbar"><button class="primary" id="startRead" disabled>Démarrer la lecture Twitch</button><button id="stopRead">Arrêter</button><button id="clearFeed">Vider l'affichage</button></div>
+<div class="feed" id="feed" aria-live="polite"><div class="empty">Aucun message reçu pour le moment.</div></div>
+</section>
 </main>
 <script>
 const $=s=>document.querySelector(s), enc=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
