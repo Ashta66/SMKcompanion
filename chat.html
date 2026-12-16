@@ -34,7 +34,7 @@
 <div class="consent" style="margin:12px 0"><b>Contrôle de sécurité :</b> aucun automatisme ne démarre au chargement. Chaque activation globale demande ton accord. L'arrêt général coupe immédiatement toutes les tâches.</div>
 <div class="harvest-dual-actions">
 <button class="primary" id="harvestBothManual">Envoyer les 6 commandes sur Twitch + Kick</button>
-<button id="harvestBothAuto">Activer les 6 actions en auto sur les 2</button>
+
 <button id="harvestStopAll">Arrêt général</button>
 </div>
 <div class="platform-panels">
@@ -112,7 +112,7 @@ harvestRender();
 document.querySelectorAll("[data-send]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await sendHarvest(b.dataset.send,b.dataset.platform)}catch(e){alert(e.message)}finally{b.disabled=false}});
 document.querySelectorAll("[data-auto]").forEach(b=>b.onclick=()=>{const id=b.dataset.auto,target=b.dataset.platform;if(harvestTimers.has(harvestKey(id,target)))stopHarvest(id,target);else startHarvest(id,target,true)});
 $("#twitchAllManual").onclick=()=>harvestManualBatch("twitch");$("#kickAllManual").onclick=()=>harvestManualBatch("kick");$("#harvestBothManual").onclick=()=>harvestManualBatch("both");
-$("#twitchAllAuto").onclick=()=>harvestAutoBatch("twitch");$("#kickAllAuto").onclick=()=>harvestAutoBatch("kick");$("#harvestBothAuto").onclick=()=>harvestAutoBatch("both");
+$("#twitchAllAuto").onclick=()=>harvestAutoBatch("twitch");$("#kickAllAuto").onclick=()=>harvestAutoBatch("kick");
 $("#twitchStopAll").onclick=()=>{for(const id of Object.keys(harvestCommands))stopHarvest(id,"twitch");harvestLog("Automatisations Twitch arrêtées")};
 $("#kickStopAll").onclick=()=>{for(const id of Object.keys(harvestCommands))stopHarvest(id,"kick");harvestLog("Automatisations Kick arrêtées")};
 $("#harvestStopAll").onclick=()=>{for(const target of ["twitch","kick","both"])for(const id of Object.keys(harvestCommands))stopHarvest(id,target);harvestLog("ARRÊT GÉNÉRAL : toutes les automatisations sont coupées")};
