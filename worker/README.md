@@ -4,9 +4,9 @@ Cette passerelle conserve le **Client Secret Kick côté Cloudflare**. Ne jamais
 
 ## Configuration et déploiement
 
-La configuration du Worker est versionnée dans `wrangler.toml` afin que chaque déploiement Wrangler conserve les variables et la liaison KV nécessaires.
+La configuration du Worker est versionnée à la racine du dépôt (`wrangler.toml`). Ainsi, un `wrangler deploy` lancé depuis la racine charge automatiquement les variables, la liaison KV et le contrôle du secret requis.
 
-Depuis le dossier `worker/` du dépôt :
+Depuis la racine du dépôt :
 
 ```bash
 npx wrangler deploy
