@@ -105,73 +105,110 @@ export default {
     if (request.method === "POST" && url.pathname === "/kick/subscribe") {
       let input;
       try { input = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400, headers); }
-      if (typeof input.access_token !== "string" || !input.access_token) return json({ error: "Missing access_token" }, 400, headers);
+      const slug = typeof input.channel_slug === "string" ? input.channel_slug.trim().toLowerCase() : "";
+      if (!/^[a-z0-9_]{1,25}$/.test(slug)) return json({ error: "A valid Kick channel slug is required." }, 400, headers);
+      if (!env.KICK_CLIENT_ID || !env.KICK_CLIENT_SECRET) return json({ error: "Kick app credentials are not configured." }, 503, headers);
       try {
-        const profileResponse = await fetch("https://api.kick.com/public/v1/users", {
-          headers: { "Authorization": "Bearer " + input.access_token, "Accept": "application/json" }
-        });
-        const profilePayload = await profileResponse.json().catch(() => ({}));
-        if (!profileResponse.ok) {
-          return json({ error: "Could not read the authenticated Kick account.", details: profilePayload }, profileResponse.status, headers);
-        }
-        const profile = Array.isArray(profilePayload.data) ? profilePayload.data[0] : profilePayload.data;
-        const broadcasterId = profile?.user_id ?? profile?.id;
-        if (!broadcasterId) {
-          return json({ error: "Kick did not return a broadcaster user ID for this account.", details: profilePayload }, 502, headers);
-        }
-        const upstream = await fetch("https://api.kick.com/public/v1/events/subscriptions", {
+        // App access tokens are the correct grant for subscribing to a channel
+        // other than the OAuth user who linked the companion.
+        const tokenResponse = await fetch("https://id.kick.com/oauth/token", {
           method: "POST",
-          headers: { "Authorization": "Bearer " + input.access_token, "Content-Type": "application/json", "Accept": "application/json" },
-          body: JSON.stringify({
-            broadcaster_user_id: Number(broadcasterId),
-            events: [{ name: "chat.message.sent", version: 1 }],
-            method: "webhook"
+          headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
+          body: new URLSearchParams({
+            grant_type: "client_credentials",
+            client_id: env.KICK_CLIENT_ID,
+            client_secret: env.KICK_CLIENT_SECRET
           })
         });
-        const payload = await upstream.json().catch(() => ({}));
-        if (!upstream.ok) {
-          return json({ error: payload.message || "Kick subscription failed", details: payload, broadcaster: { user_id: broadcasterId, name: profile?.name || null } }, upstream.status, headers);
+        const tokenPayload = await tokenResponse.json().catch(() => ({}));
+        if (!tokenResponse.ok || typeof tokenPayload.access_token !== "string") {
+          return json({ error: "Could not obtain a Kick app access token.", details: tokenPayload }, tokenResponse.status || 502, headers);
+        }
+        const appToken = tokenPayload.access_token;
+        const channelUrl = new URL("https://api.kick.com/public/v1/channels");
+        channelUrl.searchParams.set("slug", slug);
+        const channelResponse = await fetch(channelUrl, {
+          headers: { "Authorization": "Bearer " + appToken, "Accept": "application/json" }
+        });
+        const channelPayload = await channelResponse.json().catch(() => ({}));
+        if (!channelResponse.ok) {
+          return json({ error: "Could not resolve the requested Kick channel.", details: channelPayload }, channelResponse.status, headers);
+        }
+        const channel = Array.isArray(channelPayload.data) ? channelPayload.data[0] : null;
+        const broadcasterId = channel?.broadcaster_user_id ?? channel?.user_id ?? channel?.id;
+        if (!broadcasterId) {
+          return json({ error: "Kick did not return a broadcaster ID for channel @" + slug + ".", details: channelPayload }, 404, headers);
         }
 
-        // A 200 from POST is not proof that Kick persisted the subscription.
-        // Verify it through the official listing endpoint before reporting success.
-        let verification = { checked: false, registered: false, count: null, subscriptionIds: [], error: null };
+        // Try to detect an existing subscription before creating another one.
+        let existing = [];
+        let listCheck = { checked: false, error: null };
         try {
-          const checkUrl = new URL("https://api.kick.com/public/v1/events/subscriptions");
-          checkUrl.searchParams.set("broadcaster_user_id", String(broadcasterId));
-          const checkResponse = await fetch(checkUrl, {
-            headers: { "Authorization": "Bearer " + input.access_token, "Accept": "application/json" }
+          const listUrl = new URL("https://api.kick.com/public/v1/events/subscriptions");
+          listUrl.searchParams.set("broadcaster_user_id", String(broadcasterId));
+          const listResponse = await fetch(listUrl, {
+            headers: { "Authorization": "Bearer " + appToken, "Accept": "application/json" }
           });
-          const checkPayload = await checkResponse.json().catch(() => ({}));
-          if (!checkResponse.ok) {
-            verification.error = "Kick accepted the request but its subscription list could not be checked (HTTP " + checkResponse.status + ").";
-          } else {
-            const rows = Array.isArray(checkPayload.data) ? checkPayload.data : [];
-            const matches = rows.filter(item =>
+          const listPayload = await listResponse.json().catch(() => ({}));
+          if (listResponse.ok) {
+            listCheck.checked = true;
+            existing = Array.isArray(listPayload.data) ? listPayload.data.filter(item =>
               Number(item.broadcaster_user_id) === Number(broadcasterId) &&
               (item.event === "chat.message.sent" || item.name === "chat.message.sent") &&
               Number(item.version) === 1 &&
               (!item.method || item.method === "webhook")
-            );
-            verification = {
-              checked: true,
-              registered: matches.length > 0,
-              count: rows.length,
-              subscriptionIds: matches.map(item => item.id || item.subscription_id).filter(Boolean),
-              error: null
-            };
+            ) : [];
+          } else {
+            listCheck.error = "Subscription listing returned HTTP " + listResponse.status + ".";
           }
         } catch {
-          verification.error = "Kick accepted the request but the subscription list could not be reached.";
+          listCheck.error = "Subscription listing could not be reached.";
         }
 
+        let subscriptionPayload = null;
+        let alreadyPresent = existing.length > 0;
+        if (!alreadyPresent) {
+          const subscribeResponse = await fetch("https://api.kick.com/public/v1/events/subscriptions", {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + appToken, "Content-Type": "application/json", "Accept": "application/json" },
+            body: JSON.stringify({
+              broadcaster_user_id: Number(broadcasterId),
+              events: [{ name: "chat.message.sent", version: 1 }],
+              method: "webhook"
+            })
+          });
+          subscriptionPayload = await subscribeResponse.json().catch(() => ({}));
+          if (!subscribeResponse.ok) {
+            return json({
+              error: subscriptionPayload.message || "Kick subscription failed.",
+              details: subscriptionPayload,
+              channel: { slug, broadcaster_user_id: broadcasterId, name: channel?.slug || slug }
+            }, subscribeResponse.status, headers);
+          }
+        }
+
+        const returnedIds = [];
+        const collectIds = value => {
+          if (!value || typeof value !== "object") return;
+          if (typeof value.subscription_id === "string") returnedIds.push(value.subscription_id);
+          if (typeof value.id === "string" && /^[0-9A-HJKMNP-TV-Z]{20,30}$/.test(value.id)) returnedIds.push(value.id);
+          if (Array.isArray(value)) value.forEach(collectIds);
+          else Object.values(value).forEach(collectIds);
+        };
+        collectIds(subscriptionPayload);
+        collectIds(existing);
         return json({
-          ...payload,
-          broadcaster: { user_id: broadcasterId, name: profile?.name || null },
-          verification
+          ok: true,
+          accepted: true,
+          alreadyPresent,
+          channel: { slug, broadcaster_user_id: broadcasterId, name: channel?.slug || slug },
+          subscriptionIds: [...new Set(returnedIds)],
+          listing: listCheck,
+          subscription: subscriptionPayload,
+          note: "A successful POST means Kick accepted the request; webhook delivery must still be observed independently."
         }, 200, headers);
       } catch (error) {
-        return json({ error: "Could not reach Kick Events API.", details: String(error?.message || error) }, 502, headers);
+        return json({ error: "Could not complete Kick app subscription.", details: String(error?.message || error) }, 502, headers);
       }
     }
 
