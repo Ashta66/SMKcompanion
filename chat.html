@@ -214,7 +214,7 @@ function harvestAutoBatch(target){const ids=Object.keys(harvestCommands);if(!con
 const sequenceStoreKey="smk_action_sequences_v1";
 const sequenceDefault={name:"Ma première séquence",steps:[{id:"buisson",delay:0,unit:"min"},{id:"miner",delay:1,unit:"min"},{id:"buisson",delay:5,unit:"min"},{id:"dodo",delay:1,unit:"min"}]};
 let sequenceProfiles=(()=>{try{const v=JSON.parse(localStorage.getItem(sequenceStoreKey)||"null");return Array.isArray(v)&&v.length?v:[sequenceDefault]}catch{return [sequenceDefault]}})();
-let sequenceCurrent=0,sequenceTimer=null,sequenceTicker=null,sequenceIndex=0,sequenceRemaining=0,sequenceDue=0,sequenceRunning=false,sequencePaused=false;
+let sequenceCurrent=0,sequenceTimer=null,sequenceTicker=null,sequenceIndex=0,sequenceRemaining=0,sequenceDue=0,sequenceRunning=false,sequencePaused=false,sequenceSending=false;
 function sequencePersist(){localStorage.setItem(sequenceStoreKey,JSON.stringify(sequenceProfiles))}
 function sequenceProfileRender(){const el=$("#sequenceProfile");el.innerHTML="";sequenceProfiles.forEach((p,i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=p.name;el.append(o)});el.value=String(sequenceCurrent)}
 function sequenceStepsRender(){
@@ -228,7 +228,7 @@ function sequenceStepsRender(){
   [["↑",()=>{if(i>0){[p.steps[i-1],p.steps[i]]=[p.steps[i],p.steps[i-1]];sequenceStepsRender();sequencePersist()}}],["↓",()=>{if(i<p.steps.length-1){[p.steps[i+1],p.steps[i]]=[p.steps[i],p.steps[i+1]];sequenceStepsRender();sequencePersist()}}],["✕",()=>{p.steps.splice(i,1);sequenceStepsRender();sequencePersist()}]].forEach(([label,fn])=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.disabled=sequenceRunning;b.onclick=fn;buttons.append(b)});actions.append(al,buttons);row.append(command,delay,actions);box.append(row);
  });
 }
-function sequenceUI(){sequenceProfileRender();sequenceStepsRender();$("#sequencePause").disabled=!sequenceRunning||sequencePaused;$("#sequenceResume").disabled=!sequenceRunning||!sequencePaused;$("#sequenceStop").disabled=!sequenceRunning;$("#sequenceStart").disabled=sequenceRunning||!sequenceProfiles[sequenceCurrent].steps.length;$("#sequenceStatus").textContent=sequenceRunning?(sequencePaused?"En pause":"En cours"):"À l'arrêt";$("#sequenceStatus").className="status "+(sequenceRunning?"ok":"wait")}
+function sequenceUI(){sequenceProfileRender();sequenceStepsRender();$("#sequencePause").disabled=!sequenceRunning||sequencePaused||sequenceSending;$("#sequenceResume").disabled=!sequenceRunning||!sequencePaused;$("#sequenceStop").disabled=!sequenceRunning;$("#sequenceStart").disabled=sequenceRunning||!sequenceProfiles[sequenceCurrent].steps.length;$("#sequenceStatus").textContent=sequenceRunning?(sequencePaused?"En pause":"En cours"):"À l'arrêt";$("#sequenceStatus").className="status "+(sequenceRunning?"ok":"wait")}
 function sequenceClearClocks(){if(sequenceTimer)clearTimeout(sequenceTimer);if(sequenceTicker)clearInterval(sequenceTicker);sequenceTimer=null;sequenceTicker=null}
 function sequenceStop(reason="Séquence arrêtée."){sequenceClearClocks();sequenceRunning=false;sequencePaused=false;sequenceRemaining=0;sequenceUI();$("#sequenceProgress").textContent=reason;harvestLog(reason)}
 function sequenceTick(){const left=Math.max(0,sequenceDue-Date.now());$("#sequenceProgress").textContent="Étape "+(sequenceIndex+1)+"/"+sequenceProfiles[sequenceCurrent].steps.length+" · prochaine commande dans "+Math.ceil(left/1000)+" s."}
@@ -238,11 +238,11 @@ async function sequenceRunStep(){
  if(sequenceIndex>=steps.length){sequenceStop("Séquence terminée : toutes les commandes ont été envoyées.");status("#sequenceStatus","Terminée","ok");return}
  const step=steps[sequenceIndex],command=harvestCommands[step.id];
  $("#sequenceProgress").textContent="Envoi "+(sequenceIndex+1)+"/"+steps.length+" : "+command+"…";
- try{await sendHarvest(step.id,$("#sequenceTarget").value);sequenceIndex++;if(sequenceIndex>=steps.length){sequenceStop("Séquence terminée : "+steps.length+" commande(s) envoyée(s).");status("#sequenceStatus","Terminée","ok");return}
+ try{sequenceSending=true;sequenceUI();await sendHarvest(step.id,$("#sequenceTarget").value);sequenceSending=false;sequenceIndex++;if(sequenceIndex>=steps.length){sequenceStop("Séquence terminée : "+steps.length+" commande(s) envoyée(s).");status("#sequenceStatus","Terminée","ok");return}
   sequenceRemaining=(Number(step.delay)||0)*(step.unit==="sec"?1000:60000);
   if(sequenceRemaining<=0){sequenceRunStep();return}
   sequenceDue=Date.now()+sequenceRemaining;sequenceTick();sequenceTicker=setInterval(sequenceTick,1000);sequenceTimer=setTimeout(()=>{sequenceClearClocks();sequenceRunStep()},sequenceRemaining);
- }catch(e){sequenceStop("Séquence interrompue : "+e.message);status("#sequenceStatus","Erreur","bad")}
+ }catch(e){sequenceSending=false;sequenceStop("Séquence interrompue : "+e.message);status("#sequenceStatus","Erreur","bad")}
 }
 $("#sequenceProfile").onchange=e=>{if(sequenceRunning)return;sequenceCurrent=Number(e.target.value);sequenceUI()};
 $("#sequenceNew").onclick=()=>{if(sequenceRunning)return;const name=prompt("Nom de la nouvelle séquence :","Nouvelle séquence");if(!name?.trim())return;sequenceProfiles.push({name:name.trim(),steps:[{id:"buisson",delay:0,unit:"min"}]});sequenceCurrent=sequenceProfiles.length-1;sequencePersist();sequenceUI()};
