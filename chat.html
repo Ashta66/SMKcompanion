@@ -17,7 +17,8 @@
 <article class="panel"><div class="row"><h2><span style="color:#55d6a0">Kick</span></h2><span id="kiStatus" class="status">Non connecté</span></div>
 <p>Connexion OAuth 2.1 avec PKCE. L'échange du code doit passer par une passerelle privée.</p>
 <label for="kiClient">Client ID de ton application Kick</label><input id="kiClient" value="01M9XX9KCMZ2PKBPD44NQP51TZ" placeholder="Client ID Kick">
-<label for="kiChannel">Chaîne Kick à observer</label><input id="kiChannel" value="yotoycarred" placeholder="Nom de la chaîne Kick">\n<label for="kiWorker">URL de ta passerelle Cloudflare Worker</label><input id="kiWorker" value="https://smk-kick-auth.ashta66.workers.dev" placeholder="URL du Worker">
+<label for="kiChannel">Chaîne Kick à observer</label><input id="kiChannel" value="yotoycarred" placeholder="Nom de la chaîne Kick">
+<label for="kiWorker">URL de ta passerelle Cloudflare Worker</label><input id="kiWorker" value="https://smk-kick-auth.ashta66.workers.dev" placeholder="URL du Worker">
 <div class="toolbar"><button class="primary" id="kiConnect">Lier mon compte Kick</button><button id="kiSubscribe" disabled>Activer la réception du chat</button><button id="kiDisconnect">Déconnecter</button></div><p id="kiInfo" class="muted">Le Client Secret Kick sera configuré uniquement dans les secrets du Worker, jamais ici.</p>
 </article></section>
 <section class="panel"><div class="row"><h2>Flux commun</h2><span id="liveStatus" class="status wait">En attente de connexion</span></div><p>Les messages Twitch apparaîtront ici dès que l'autorisation et l'abonnement EventSub auront réussi.</p>
