@@ -14,7 +14,7 @@ npx wrangler deploy
 
 **Important :** ne pas coller le code dans l'éditeur rapide Cloudflare et ne pas déployer avec Wrangler sans ce fichier de configuration. Un déploiement sans configuration peut remplacer la version active par une version sans ses liaisons et provoquer l'erreur « Failed to fetch ».
 
-Le secret `KICK_CLIENT_SECRET` doit rester configuré dans **Workers & Pages → smk-kick-auth → Settings → Variables and Secrets** avec le type **Secret**. Il n'est volontairement pas écrit dans `wrangler.toml`. Ne pas le supprimer. Si Cloudflare indique qu'il manque réellement, le rétablir avec :
+Le secret `KICK_CLIENT_SECRET` doit rester configuré dans **Workers & Pages → smk-kick-auth → Settings → Variables and Secrets** avec le type **Secret**. Il n'est volontairement pas écrit dans `wrangler.toml` : la section `[secrets] required` force Wrangler à refuser un déploiement si ce secret n'est pas configuré, au lieu de publier une version incomplète. Les secrets existants sont conservés par `wrangler deploy`. Ne pas le supprimer. Si Cloudflare indique qu'il manque réellement, le rétablir avec :
 
 ```bash
 npx wrangler secret put KICK_CLIENT_SECRET
