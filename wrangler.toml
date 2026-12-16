@@ -1,0 +1,17 @@
+name = "smk-kick-auth"
+main = "worker/kick-auth.js"
+compatibility_date = "2026-12-08"
+workers_dev = true
+preview_urls = true
+
+[vars]
+ALLOWED_ORIGIN = "https://ashta66.github.io"
+KICK_CLIENT_ID = "01M9XX9KCMZ2PKBPD44NQP51TZ"
+KICK_REDIRECT_URI = "https://ashta66.github.io/SMKcompanion/chat.html"
+
+[[kv_namespaces]]
+binding = "KICK_CHAT_KV"
+id = "5af91aed925d457ebe8d6c5ec64804c0"
+
+[secrets]
+required = ["KICK_CLIENT_SECRET"]
