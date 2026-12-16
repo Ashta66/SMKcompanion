@@ -107,15 +107,34 @@ export default {
       try { input = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400, headers); }
       if (typeof input.access_token !== "string" || !input.access_token) return json({ error: "Missing access_token" }, 400, headers);
       try {
+        const profileResponse = await fetch("https://api.kick.com/public/v1/users", {
+          headers: { "Authorization": "Bearer " + input.access_token, "Accept": "application/json" }
+        });
+        const profilePayload = await profileResponse.json().catch(() => ({}));
+        if (!profileResponse.ok) {
+          return json({ error: "Could not read the authenticated Kick account.", details: profilePayload }, profileResponse.status, headers);
+        }
+        const profile = Array.isArray(profilePayload.data) ? profilePayload.data[0] : profilePayload.data;
+        const broadcasterId = profile?.user_id ?? profile?.id;
+        if (!broadcasterId) {
+          return json({ error: "Kick did not return a broadcaster user ID for this account.", details: profilePayload }, 502, headers);
+        }
         const upstream = await fetch("https://api.kick.com/public/v1/events/subscriptions", {
           method: "POST",
           headers: { "Authorization": "Bearer " + input.access_token, "Content-Type": "application/json", "Accept": "application/json" },
-          body: JSON.stringify({ events: [{ name: "chat.message.sent", version: 1 }], method: "webhook" })
+          body: JSON.stringify({
+            broadcaster_user_id: Number(broadcasterId),
+            events: [{ name: "chat.message.sent", version: 1 }],
+            method: "webhook"
+          })
         });
         const payload = await upstream.json().catch(() => ({}));
-        return json(upstream.ok ? payload : { error: payload.message || "Kick subscription failed", details: payload }, upstream.ok ? 200 : upstream.status, headers);
-      } catch {
-        return json({ error: "Could not reach Kick Events API." }, 502, headers);
+        if (!upstream.ok) {
+          return json({ error: payload.message || "Kick subscription failed", details: payload, broadcaster: { user_id: broadcasterId, name: profile?.name || null } }, upstream.status, headers);
+        }
+        return json({ ...payload, broadcaster: { user_id: broadcasterId, name: profile?.name || null } }, 200, headers);
+      } catch (error) {
+        return json({ error: "Could not reach Kick Events API.", details: String(error?.message || error) }, 502, headers);
       }
     }
 
