@@ -100,6 +100,23 @@ export default {
       return json({ messages: items.filter(x => x && x.receivedAt > after).sort((a,b) => a.receivedAt-b.receivedAt) }, 200, headers);
     }
 
+    if (request.method === "POST" && url.pathname === "/kick/subscribe") {
+      let input;
+      try { input = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400, headers); }
+      if (typeof input.access_token !== "string" || !input.access_token) return json({ error: "Missing access_token" }, 400, headers);
+      try {
+        const upstream = await fetch("https://api.kick.com/public/v1/events/subscriptions", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + input.access_token, "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify({ events: [{ name: "chat.message.sent", version: 1 }], method: "webhook" })
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        return json(upstream.ok ? payload : { error: payload.message || "Kick subscription failed", details: payload }, upstream.ok ? 200 : upstream.status, headers);
+      } catch {
+        return json({ error: "Could not reach Kick Events API." }, 502, headers);
+      }
+    }
+
     if (request.method !== "POST" || !["/kick/token", "/kick/refresh"].includes(url.pathname)) {
       return json({ error: "Not found" }, 404, headers);
     }
