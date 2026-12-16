@@ -64,22 +64,18 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 </article></section>
 <section class="panel" id="harvestPanel">
 <div class="row"><h2>Centre de récolte</h2><span id="harvestStatus" class="status wait">Automatisation désactivée</span></div>
-<p>Commandes indépendantes pour chaque plateforme. Tu peux aussi envoyer une même commande, ou toute la série, sur Twitch et Kick en même temps.</p>
+<p>Commandes indépendantes pour chaque plateforme. Chaque commande se lance séparément, sur Twitch, Kick ou les deux chats.</p>
 <div class="consent" style="margin:12px 0"><b>Contrôle de sécurité :</b> aucun automatisme ne démarre au chargement. Chaque activation globale demande ton accord. L'arrêt général coupe immédiatement toutes les tâches.</div>
-<div class="harvest-dual-actions">
-<button class="primary" id="harvestBothManual">Envoyer les 6 commandes sur Twitch + Kick</button>
-
-<button id="harvestStopAll">Arrêt général</button>
-</div>
+<div class="harvest-dual-actions"><button id="harvestStopAll">Arrêt général</button></div>
 <div class="platform-panels">
 <section class="platform-harvest twitch-harvest">
 <div class="platform-heading"><div><span class="platform-kicker">PLATEFORME 01</span><h3><span class="platform-dot twitch-dot"></span>Twitch</h3></div><span class="status wait" id="twitchAutoStatus">Automatique désactivé</span></div>
-<div class="harvest-platform-actions"><button class="primary" id="twitchAllManual">Envoyer les 6 une fois</button><button id="twitchAllAuto">Tout activer en auto</button><button id="twitchStopAll">Tout arrêter</button></div>
+<div class="harvest-platform-actions"><button id="twitchAllAuto">Tout activer en auto</button><button id="twitchStopAll">Tout arrêter</button></div>
 <div class="harvest-grid" id="twitchHarvestGrid"></div>
 </section>
 <section class="platform-harvest kick-harvest">
 <div class="platform-heading"><div><span class="platform-kicker">PLATEFORME 02</span><h3><span class="platform-dot kick-dot"></span>Kick</h3></div><span class="status wait" id="kickAutoStatus">Automatique désactivé</span></div>
-<div class="harvest-platform-actions"><button class="primary" id="kickAllManual">Envoyer les 6 une fois</button><button id="kickAllAuto">Tout activer en auto</button><button id="kickStopAll">Tout arrêter</button></div>
+<div class="harvest-platform-actions"><button id="kickAllAuto">Tout activer en auto</button><button id="kickStopAll">Tout arrêter</button></div>
 <div class="harvest-grid" id="kickHarvestGrid"></div>
 </section>
 </div>
@@ -143,12 +139,11 @@ async function sendHarvestTo(id,target){const command=harvestCommands[id];if(!co
 async function sendHarvest(id,target="twitch"){const targets=harvestTargets(target);const settled=await Promise.allSettled(targets.map(p=>sendHarvestTo(id,p)));const successes=settled.filter(x=>x.status==="fulfilled").map(x=>x.value);const errors=settled.filter(x=>x.status==="rejected").map(x=>x.reason?.message||"Erreur inconnue");harvestLastSent=Date.now();if(successes.length)harvestLog(harvestCommands[id]+" envoyé sur "+successes.join(" + "),"ok");if(errors.length){const message=errors.join(" / ");harvestLog(harvestCommands[id]+" : "+message,"error");throw Error(message)}return successes}
 function stopHarvest(id,target){const key=harvestKey(id,target),t=harvestTimers.get(key);if(t){clearTimeout(t.initial);clearInterval(t.repeat)}harvestTimers.delete(key);harvestState(id,target,false);harvestStatus()}
 function startHarvest(id,target,ask=true,delayMs=0){const key=harvestKey(id,target);if(harvestTimers.has(key))return true;const interval=Number($("#interval-"+target+"-"+id)?.value||$("#interval-twitch-"+id)?.value);if(!Number.isFinite(interval)||interval<1||interval>240){alert("Choisis un intervalle entre 1 et 240 minutes.");return false}if(ask&&!confirm("Autoriser l'envoi automatique de "+harvestCommands[id]+" toutes les "+interval+" minute(s) sur "+(target==="both"?"Twitch + Kick":target==="twitch"?"Twitch":"Kick")+" ?"))return false;const entry={initial:null,repeat:null};entry.initial=setTimeout(async()=>{if(!harvestTimers.has(key))return;try{if(Date.now()-harvestLastSent>=12000)await sendHarvest(id,target)}catch(e){stopHarvest(id,target);alert("Automatisme "+harvestCommands[id]+" arrêté : "+e.message);return}entry.repeat=setInterval(async()=>{if(Date.now()-harvestLastSent<12000)return;try{await sendHarvest(id,target)}catch(e){stopHarvest(id,target);alert("Automatisme "+harvestCommands[id]+" arrêté : "+e.message)}},interval*60000)},delayMs);harvestTimers.set(key,entry);harvestState(id,target,true);harvestStatus();harvestLog("Mode auto activé pour "+harvestCommands[id]+" ("+(target==="both"?"Twitch + Kick":target)+")");return true}
-async function harvestManualBatch(target){if(!confirm("Envoyer une fois les six commandes sur "+(target==="both"?"Twitch + Kick":target)+" ?"))return;for(const id of Object.keys(harvestCommands)){try{await sendHarvest(id,target)}catch(e){alert(e.message);break}if(id!=="jesus")await new Promise(r=>setTimeout(r,12000))}}
 function harvestAutoBatch(target){const ids=Object.keys(harvestCommands);if(!confirm("CONFIRMATION — autoriser les 6 commandes à être envoyées automatiquement sur "+(target==="both"?"Twitch + Kick":target)+" ? Chaque commande utilisera son intervalle individuel. La page devra rester ouverte."))return;ids.forEach((id,index)=>startHarvest(id,target,false,index*15000))}
 harvestRender();
 document.querySelectorAll("[data-send]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await sendHarvest(b.dataset.send,b.dataset.platform)}catch(e){alert(e.message)}finally{b.disabled=false}});
 document.querySelectorAll("[data-auto]").forEach(b=>b.onclick=()=>{const id=b.dataset.auto,target=b.dataset.platform;if(harvestTimers.has(harvestKey(id,target)))stopHarvest(id,target);else startHarvest(id,target,true)});
-$("#twitchAllManual").onclick=()=>harvestManualBatch("twitch");$("#kickAllManual").onclick=()=>harvestManualBatch("kick");$("#harvestBothManual").onclick=()=>harvestManualBatch("both");
+
 $("#twitchAllAuto").onclick=()=>harvestAutoBatch("twitch");$("#kickAllAuto").onclick=()=>harvestAutoBatch("kick");
 $("#twitchStopAll").onclick=()=>{for(const id of Object.keys(harvestCommands))stopHarvest(id,"twitch");harvestLog("Automatisations Twitch arrêtées")};
 $("#kickStopAll").onclick=()=>{for(const id of Object.keys(harvestCommands))stopHarvest(id,"kick");harvestLog("Automatisations Kick arrêtées")};
