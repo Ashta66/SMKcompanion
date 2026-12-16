@@ -21,7 +21,9 @@ async function kickPublicKey() {
   if (cachedKickKey && Date.now() - cachedKickKeyAt < 3600000) return cachedKickKey;
   const response = await fetch("https://api.kick.com/public/v1/public-key");
   if (!response.ok) throw new Error("Kick public key unavailable");
-  const pem = await response.text();
+  const result = await response.json();
+  const pem = result?.data?.public_key || result?.public_key;
+  if (typeof pem !== "string") throw new Error("Kick public key response invalid");
   const der = b64bytes(pem.replace(/-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----|\s/g, ""));
   cachedKickKey = await crypto.subtle.importKey("spki", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
   cachedKickKeyAt = Date.now();
