@@ -138,10 +138,11 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 \n
 <section class="panel sequence-panel" id="sequencePanel">
  <div class="row"><div><span class="platform-kicker">AUTOMATISATION PERSONNALISÉE</span><h2 style="margin:3px 0">Séquences d'actions</h2></div><span class="status wait" id="sequenceStatus">À l'arrêt</span></div>
- <p>Compose un ordre de commandes et choisis le délai à attendre après chacune. La séquence s'exécute une seule fois, dans l'ordre choisi.</p>
+ <p>Compose un ordre de commandes et choisis le délai à attendre après chacune. Choisis si la séquence s’exécute une seule fois ou recommence en boucle.</p>
  <div class="sequence-editor">
   <div><label for="sequenceProfile">Séquence enregistrée</label><select id="sequenceProfile"></select></div>
   <div><label for="sequenceTarget">Plateforme d'envoi</label><select id="sequenceTarget"><option value="twitch">Twitch</option><option value="kick">Kick</option><option value="both">Twitch + Kick</option></select></div>
+  <div><label for="sequenceRepeat">Répétition</label><select id="sequenceRepeat"><option value="once">Une seule fois</option><option value="loop">En boucle</option></select></div>
  </div>
  <div class="toolbar"><button id="sequenceNew">Nouvelle séquence</button><button id="sequenceRename">Renommer</button><button id="sequenceDelete">Supprimer</button><button class="primary" id="sequenceSave">Enregistrer</button></div>
  <div class="row"><h3 style="margin:12px 0 6px">Ordre des commandes</h3><button id="sequenceAdd">+ Ajouter une étape</button></div>
@@ -228,7 +229,7 @@ function sequenceStepsRender(){
   [["↑",()=>{if(i>0){[p.steps[i-1],p.steps[i]]=[p.steps[i],p.steps[i-1]];sequenceStepsRender();sequencePersist()}}],["↓",()=>{if(i<p.steps.length-1){[p.steps[i+1],p.steps[i]]=[p.steps[i],p.steps[i+1]];sequenceStepsRender();sequencePersist()}}],["✕",()=>{p.steps.splice(i,1);sequenceStepsRender();sequencePersist()}]].forEach(([label,fn])=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.disabled=sequenceRunning;b.onclick=fn;buttons.append(b)});actions.append(al,buttons);row.append(command,delay,actions);box.append(row);
  });
 }
-function sequenceUI(){sequenceProfileRender();sequenceStepsRender();$("#sequencePause").disabled=!sequenceRunning||sequencePaused||sequenceSending;$("#sequenceResume").disabled=!sequenceRunning||!sequencePaused;$("#sequenceStop").disabled=!sequenceRunning;$("#sequenceStart").disabled=sequenceRunning||!sequenceProfiles[sequenceCurrent].steps.length;$("#sequenceStatus").textContent=sequenceRunning?(sequencePaused?"En pause":"En cours"):"À l'arrêt";$("#sequenceStatus").className="status "+(sequenceRunning?"ok":"wait")}
+function sequenceUI(){sequenceProfileRender();sequenceStepsRender();$("#sequenceRepeat").value=sequenceProfiles[sequenceCurrent].repeat?"loop":"once";$("#sequenceRepeat").disabled=sequenceRunning;$("#sequencePause").disabled=!sequenceRunning||sequencePaused||sequenceSending;$("#sequenceResume").disabled=!sequenceRunning||!sequencePaused;$("#sequenceStop").disabled=!sequenceRunning;$("#sequenceStart").disabled=sequenceRunning||!sequenceProfiles[sequenceCurrent].steps.length;$("#sequenceStatus").textContent=sequenceRunning?(sequencePaused?"En pause":"En cours"):"À l'arrêt";$("#sequenceStatus").className="status "+(sequenceRunning?"ok":"wait")}
 function sequenceClearClocks(){if(sequenceTimer)clearTimeout(sequenceTimer);if(sequenceTicker)clearInterval(sequenceTicker);sequenceTimer=null;sequenceTicker=null}
 function sequenceStop(reason="Séquence arrêtée."){sequenceClearClocks();sequenceRunning=false;sequencePaused=false;sequenceRemaining=0;sequenceUI();$("#sequenceProgress").textContent=reason;harvestLog(reason)}
 function sequenceTick(){const left=Math.max(0,sequenceDue-Date.now());$("#sequenceProgress").textContent="Étape "+(sequenceIndex+1)+"/"+sequenceProfiles[sequenceCurrent].steps.length+" · prochaine commande dans "+Math.ceil(left/1000)+" s."}
@@ -238,13 +239,14 @@ async function sequenceRunStep(){
  if(sequenceIndex>=steps.length){sequenceStop("Séquence terminée : toutes les commandes ont été envoyées.");status("#sequenceStatus","Terminée","ok");return}
  const step=steps[sequenceIndex],command=harvestCommands[step.id];
  $("#sequenceProgress").textContent="Envoi "+(sequenceIndex+1)+"/"+steps.length+" : "+command+"…";
- try{sequenceSending=true;sequenceUI();await sendHarvest(step.id,$("#sequenceTarget").value);sequenceSending=false;sequenceIndex++;if(sequenceIndex>=steps.length){sequenceStop("Séquence terminée : "+steps.length+" commande(s) envoyée(s).");status("#sequenceStatus","Terminée","ok");return}
+ try{sequenceSending=true;sequenceUI();await sendHarvest(step.id,$("#sequenceTarget").value);sequenceSending=false;sequenceIndex++;const atEnd=sequenceIndex>=steps.length;if(atEnd&&!sequenceProfiles[sequenceCurrent].repeat){sequenceStop("Séquence terminée : "+steps.length+" commande(s) envoyée(s).");status("#sequenceStatus","Terminée","ok");return}if(atEnd)sequenceIndex=0;
   sequenceRemaining=(Number(step.delay)||0)*(step.unit==="sec"?1000:60000);
   if(sequenceRemaining<=0){sequenceRunStep();return}
   sequenceDue=Date.now()+sequenceRemaining;sequenceTick();sequenceTicker=setInterval(sequenceTick,1000);sequenceTimer=setTimeout(()=>{sequenceClearClocks();sequenceRunStep()},sequenceRemaining);
  }catch(e){sequenceSending=false;sequenceStop("Séquence interrompue : "+e.message);status("#sequenceStatus","Erreur","bad")}
 }
 $("#sequenceProfile").onchange=e=>{if(sequenceRunning)return;sequenceCurrent=Number(e.target.value);sequenceUI()};
+$("#sequenceRepeat").onchange=e=>{if(sequenceRunning)return;sequenceProfiles[sequenceCurrent].repeat=e.target.value==="loop";sequencePersist();$("#sequenceProgress").textContent=sequenceProfiles[sequenceCurrent].repeat?"La séquence recommencera automatiquement après sa dernière étape.":"La séquence s’arrêtera après sa dernière étape."};
 $("#sequenceNew").onclick=()=>{if(sequenceRunning)return;const name=prompt("Nom de la nouvelle séquence :","Nouvelle séquence");if(!name?.trim())return;sequenceProfiles.push({name:name.trim(),steps:[{id:"buisson",delay:0,unit:"min"}]});sequenceCurrent=sequenceProfiles.length-1;sequencePersist();sequenceUI()};
 $("#sequenceRename").onclick=()=>{if(sequenceRunning)return;const name=prompt("Nouveau nom :",sequenceProfiles[sequenceCurrent].name);if(name?.trim()){sequenceProfiles[sequenceCurrent].name=name.trim();sequencePersist();sequenceProfileRender()}};
 $("#sequenceDelete").onclick=()=>{if(sequenceRunning||sequenceProfiles.length<2){alert("Il faut conserver au moins une séquence.");return}if(!confirm("Supprimer cette séquence enregistrée ?"))return;sequenceProfiles.splice(sequenceCurrent,1);sequenceCurrent=Math.max(0,sequenceCurrent-1);sequencePersist();sequenceUI()};
