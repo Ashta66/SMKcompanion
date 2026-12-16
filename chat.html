@@ -78,7 +78,8 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 .barbe-status{font-size:13px;color:#e9c99c}
 .barbe-counter{font-variant-numeric:tabular-nums;font-weight:800;color:#ffd18b}
 @media(max-width:560px){.barbe-actions button{flex:1 1 100%}}
-.barbe-sound-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:12px 0}.barbe-sound-status{font-size:12px;color:#e9c99c}.barbe-sound-row button{font-size:12px}.barbe-sound-row button.sound-on{background:#65451f;border-color:#d39a4e}.barbe-sound-row button.sound-stop{background:#512a34;border-color:#a94c5b}</style></head><body>
+.barbe-sound-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:12px 0}.barbe-sound-status{font-size:12px;color:#e9c99c}.barbe-sound-row button{font-size:12px}.barbe-sound-row button.sound-on{background:#65451f;border-color:#d39a4e}.barbe-sound-row button.sound-stop{background:#512a34;border-color:#a94c5b}
+.sequence-panel{border-color:#514b72;background:linear-gradient(145deg,#211f2d,#191a21 72%)}.sequence-editor{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sequence-list{display:grid;gap:9px}.sequence-step{display:grid;grid-template-columns:minmax(110px,1.3fr) minmax(85px,.7fr) auto;gap:8px;align-items:end;padding:10px;background:#111218;border:1px solid #343640;border-radius:10px}.sequence-step label{margin:0}.sequence-step select,.sequence-step input,.sequence-panel select,.sequence-panel input{width:100%;background:#111218;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}.sequence-step-actions{display:flex;gap:4px}.sequence-step-actions button{padding:7px 9px}.sequence-progress{font-size:13px;color:#c9c0ff}.sequence-status{font-variant-numeric:tabular-nums;font-weight:700}@media(max-width:640px){.sequence-editor{grid-template-columns:1fr}.sequence-step{grid-template-columns:1fr 1fr}.sequence-step-actions{grid-column:1/-1}.sequence-step-actions button{flex:1}}</style></head><body>
 <header class="site-header"><div class="header-inner"><div><div class="brand">SMK COMPANION <span>／ YOTOYCARRED</span></div><h1>Le salon de discussion</h1><p>Deux plateformes, un seul espace de suivi.</p></div><a class="back" href="./index.html">← Compagnon</a></div></header>
 <main>
 <div class="privacy-note"><span class="privacy-mark">●</span> Connexions sécurisées · Autorisations conservées dans cette session</div>
@@ -134,7 +135,22 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
  </div>
  <p class="muted" style="font-size:12px;margin-bottom:0">Séquence : <code>!fouet barbe</code>, <code>!etoileninja barbe</code>, <code>!fouet barbe</code>. Les actions sont espacées pour éviter les envois groupés. L'automatisme reste désactivé par défaut.</p>
 </section>
-\n<section class="panel"><h2>Analyse automatique</h2><p id="analysis">Les messages seront classés ici : commandes, réponses du jeu, indices possibles et conversations ordinaires. Les déductions resteront des hypothèses tant qu'elles ne seront pas vérifiées.</p><div id="signals"></div></section>
+\n
+<section class="panel sequence-panel" id="sequencePanel">
+ <div class="row"><div><span class="platform-kicker">AUTOMATISATION PERSONNALISÉE</span><h2 style="margin:3px 0">Séquences d'actions</h2></div><span class="status wait" id="sequenceStatus">À l'arrêt</span></div>
+ <p>Compose un ordre de commandes et choisis le délai à attendre après chacune. La séquence s'exécute une seule fois, dans l'ordre choisi.</p>
+ <div class="sequence-editor">
+  <div><label for="sequenceProfile">Séquence enregistrée</label><select id="sequenceProfile"></select></div>
+  <div><label for="sequenceTarget">Plateforme d'envoi</label><select id="sequenceTarget"><option value="twitch">Twitch</option><option value="kick">Kick</option><option value="both">Twitch + Kick</option></select></div>
+ </div>
+ <div class="toolbar"><button id="sequenceNew">Nouvelle séquence</button><button id="sequenceRename">Renommer</button><button id="sequenceDelete">Supprimer</button><button class="primary" id="sequenceSave">Enregistrer</button></div>
+ <div class="row"><h3 style="margin:12px 0 6px">Ordre des commandes</h3><button id="sequenceAdd">+ Ajouter une étape</button></div>
+ <div class="sequence-list" id="sequenceSteps"></div>
+ <div class="consent" style="margin:13px 0">Sécurité : aucune séquence ne démarre seule. Chaque lancement demande confirmation. Garde cette page ouverte pendant l'exécution.</div>
+ <div class="toolbar"><button class="primary" id="sequenceStart">▶ Lancer la séquence</button><button id="sequencePause" disabled>⏸ Pause</button><button id="sequenceResume" disabled>▶ Reprendre</button><button id="sequenceStop" disabled>■ Arrêter</button></div>
+ <p class="sequence-progress" id="sequenceProgress">Prêt. Enregistre tes étapes puis lance la séquence.</p>
+</section>
+<section class="panel"><h2>Analyse automatique</h2><p id="analysis">Les messages seront classés ici : commandes, réponses du jeu, indices possibles et conversations ordinaires. Les déductions resteront des hypothèses tant qu'elles ne seront pas vérifiées.</p><div id="signals"></div></section>
 <section class="panel"><div class="row"><h2>Flux commun</h2><span id="liveStatus" class="status wait">En attente de connexion</span></div><p>Les messages Twitch apparaîtront ici dès que l'autorisation et l'abonnement EventSub auront réussi.</p>
 <div class="toolbar"><button class="primary" id="startRead" disabled>Démarrer la lecture Twitch</button><button id="stopRead">Arrêter</button><button id="clearFeed">Vider l'affichage</button></div>
 <div class="feed" id="feed" aria-live="polite"><div class="empty">Aucun message reçu pour le moment.</div></div>
@@ -193,6 +209,57 @@ async function sendHarvest(id,target="twitch"){const targets=harvestTargets(targ
 function stopHarvest(id,target){const key=harvestKey(id,target),t=harvestTimers.get(key);if(t){clearTimeout(t.initial);clearInterval(t.repeat)}harvestTimers.delete(key);harvestState(id,target,false);harvestStatus()}
 function startHarvest(id,target,ask=true,delayMs=0){const key=harvestKey(id,target);if(harvestTimers.has(key))return true;const interval=Number($("#interval-"+target+"-"+id)?.value||$("#interval-twitch-"+id)?.value);if(!Number.isFinite(interval)||interval<1||interval>240){alert("Choisis un intervalle entre 1 et 240 minutes.");return false}if(ask&&!confirm("Autoriser l'envoi automatique de "+harvestCommands[id]+" toutes les "+interval+" minute(s) sur "+(target==="both"?"Twitch + Kick":target==="twitch"?"Twitch":"Kick")+" ?"))return false;const entry={initial:null,repeat:null};entry.initial=setTimeout(async()=>{if(!harvestTimers.has(key))return;try{if(Date.now()-harvestLastSent>=12000)await sendHarvest(id,target)}catch(e){stopHarvest(id,target);alert("Automatisme "+harvestCommands[id]+" arrêté : "+e.message);return}entry.repeat=setInterval(async()=>{if(Date.now()-harvestLastSent<12000)return;try{await sendHarvest(id,target)}catch(e){stopHarvest(id,target);alert("Automatisme "+harvestCommands[id]+" arrêté : "+e.message)}},interval*60000)},delayMs);harvestTimers.set(key,entry);harvestState(id,target,true);harvestStatus();harvestLog("Mode auto activé pour "+harvestCommands[id]+" ("+(target==="both"?"Twitch + Kick":target)+")");return true}
 function harvestAutoBatch(target){const ids=Object.keys(harvestCommands);if(!confirm("CONFIRMATION — autoriser les 6 commandes à être envoyées automatiquement sur "+(target==="both"?"Twitch + Kick":target)+" ? Chaque commande utilisera son intervalle individuel. La page devra rester ouverte."))return;ids.forEach((id,index)=>startHarvest(id,target,false,index*15000))}
+
+/* Ordered, user-confirmed action sequences */
+const sequenceStoreKey="smk_action_sequences_v1";
+const sequenceDefault={name:"Ma première séquence",steps:[{id:"buisson",delay:0,unit:"min"},{id:"miner",delay:1,unit:"min"},{id:"buisson",delay:5,unit:"min"},{id:"dodo",delay:1,unit:"min"}]};
+let sequenceProfiles=(()=>{try{const v=JSON.parse(localStorage.getItem(sequenceStoreKey)||"null");return Array.isArray(v)&&v.length?v:[sequenceDefault]}catch{return [sequenceDefault]}})();
+let sequenceCurrent=0,sequenceTimer=null,sequenceTicker=null,sequenceIndex=0,sequenceRemaining=0,sequenceDue=0,sequenceRunning=false,sequencePaused=false,sequenceSending=false;
+function sequencePersist(){localStorage.setItem(sequenceStoreKey,JSON.stringify(sequenceProfiles))}
+function sequenceProfileRender(){const el=$("#sequenceProfile");el.innerHTML="";sequenceProfiles.forEach((p,i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=p.name;el.append(o)});el.value=String(sequenceCurrent)}
+function sequenceStepsRender(){
+ const box=$("#sequenceSteps");box.innerHTML="";
+ const p=sequenceProfiles[sequenceCurrent];p.steps.forEach((step,i)=>{
+  const row=document.createElement("div");row.className="sequence-step";
+  const command=document.createElement("div"),cl=document.createElement("label"),cs=document.createElement("select");cl.textContent="Commande";cs.setAttribute("aria-label","Commande étape "+(i+1));
+  Object.entries(harvestCommands).forEach(([id,cmd])=>{const o=document.createElement("option");o.value=id;o.textContent=harvestLabels[id]+" ("+cmd+")";cs.append(o)});cs.value=step.id;cs.disabled=sequenceRunning;cs.onchange=()=>{step.id=cs.value;sequencePersist()};command.append(cl,cs);
+  const delay=document.createElement("div"),dl=document.createElement("label"),di=document.createElement("input"),unit=document.createElement("select");dl.textContent="Délai après";di.type="number";di.min="0";di.max="1440";di.step="1";di.value=String(step.delay);di.disabled=sequenceRunning;di.onchange=()=>{step.delay=Math.max(0,Math.min(1440,Number(di.value)||0));di.value=String(step.delay);sequencePersist()};unit.innerHTML='<option value="sec">secondes</option><option value="min">minutes</option>';unit.value=step.unit;unit.disabled=sequenceRunning;unit.onchange=()=>{step.unit=unit.value;sequencePersist()};delay.append(dl,di,unit);
+  const actions=document.createElement("div"),al=document.createElement("label"),buttons=document.createElement("div");al.textContent="Ordre";buttons.className="sequence-step-actions";
+  [["↑",()=>{if(i>0){[p.steps[i-1],p.steps[i]]=[p.steps[i],p.steps[i-1]];sequenceStepsRender();sequencePersist()}}],["↓",()=>{if(i<p.steps.length-1){[p.steps[i+1],p.steps[i]]=[p.steps[i],p.steps[i+1]];sequenceStepsRender();sequencePersist()}}],["✕",()=>{p.steps.splice(i,1);sequenceStepsRender();sequencePersist()}]].forEach(([label,fn])=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.disabled=sequenceRunning;b.onclick=fn;buttons.append(b)});actions.append(al,buttons);row.append(command,delay,actions);box.append(row);
+ });
+}
+function sequenceUI(){sequenceProfileRender();sequenceStepsRender();$("#sequencePause").disabled=!sequenceRunning||sequencePaused||sequenceSending;$("#sequenceResume").disabled=!sequenceRunning||!sequencePaused;$("#sequenceStop").disabled=!sequenceRunning;$("#sequenceStart").disabled=sequenceRunning||!sequenceProfiles[sequenceCurrent].steps.length;$("#sequenceStatus").textContent=sequenceRunning?(sequencePaused?"En pause":"En cours"):"À l'arrêt";$("#sequenceStatus").className="status "+(sequenceRunning?"ok":"wait")}
+function sequenceClearClocks(){if(sequenceTimer)clearTimeout(sequenceTimer);if(sequenceTicker)clearInterval(sequenceTicker);sequenceTimer=null;sequenceTicker=null}
+function sequenceStop(reason="Séquence arrêtée."){sequenceClearClocks();sequenceRunning=false;sequencePaused=false;sequenceRemaining=0;sequenceUI();$("#sequenceProgress").textContent=reason;harvestLog(reason)}
+function sequenceTick(){const left=Math.max(0,sequenceDue-Date.now());$("#sequenceProgress").textContent="Étape "+(sequenceIndex+1)+"/"+sequenceProfiles[sequenceCurrent].steps.length+" · prochaine commande dans "+Math.ceil(left/1000)+" s."}
+async function sequenceRunStep(){
+ if(!sequenceRunning||sequencePaused)return;
+ const steps=sequenceProfiles[sequenceCurrent].steps;
+ if(sequenceIndex>=steps.length){sequenceStop("Séquence terminée : toutes les commandes ont été envoyées.");status("#sequenceStatus","Terminée","ok");return}
+ const step=steps[sequenceIndex],command=harvestCommands[step.id];
+ $("#sequenceProgress").textContent="Envoi "+(sequenceIndex+1)+"/"+steps.length+" : "+command+"…";
+ try{sequenceSending=true;sequenceUI();await sendHarvest(step.id,$("#sequenceTarget").value);sequenceSending=false;sequenceIndex++;if(sequenceIndex>=steps.length){sequenceStop("Séquence terminée : "+steps.length+" commande(s) envoyée(s).");status("#sequenceStatus","Terminée","ok");return}
+  sequenceRemaining=(Number(step.delay)||0)*(step.unit==="sec"?1000:60000);
+  if(sequenceRemaining<=0){sequenceRunStep();return}
+  sequenceDue=Date.now()+sequenceRemaining;sequenceTick();sequenceTicker=setInterval(sequenceTick,1000);sequenceTimer=setTimeout(()=>{sequenceClearClocks();sequenceRunStep()},sequenceRemaining);
+ }catch(e){sequenceSending=false;sequenceStop("Séquence interrompue : "+e.message);status("#sequenceStatus","Erreur","bad")}
+}
+$("#sequenceProfile").onchange=e=>{if(sequenceRunning)return;sequenceCurrent=Number(e.target.value);sequenceUI()};
+$("#sequenceNew").onclick=()=>{if(sequenceRunning)return;const name=prompt("Nom de la nouvelle séquence :","Nouvelle séquence");if(!name?.trim())return;sequenceProfiles.push({name:name.trim(),steps:[{id:"buisson",delay:0,unit:"min"}]});sequenceCurrent=sequenceProfiles.length-1;sequencePersist();sequenceUI()};
+$("#sequenceRename").onclick=()=>{if(sequenceRunning)return;const name=prompt("Nouveau nom :",sequenceProfiles[sequenceCurrent].name);if(name?.trim()){sequenceProfiles[sequenceCurrent].name=name.trim();sequencePersist();sequenceProfileRender()}};
+$("#sequenceDelete").onclick=()=>{if(sequenceRunning||sequenceProfiles.length<2){alert("Il faut conserver au moins une séquence.");return}if(!confirm("Supprimer cette séquence enregistrée ?"))return;sequenceProfiles.splice(sequenceCurrent,1);sequenceCurrent=Math.max(0,sequenceCurrent-1);sequencePersist();sequenceUI()};
+$("#sequenceSave").onclick=()=>{sequencePersist();$("#sequenceProgress").textContent="Séquence enregistrée dans ce navigateur."};
+$("#sequenceAdd").onclick=()=>{if(sequenceRunning)return;sequenceProfiles[sequenceCurrent].steps.push({id:"buisson",delay:1,unit:"min"});sequencePersist();sequenceStepsRender();sequenceUI()};
+$("#sequenceStart").onclick=()=>{
+ const p=sequenceProfiles[sequenceCurrent];if(!p.steps.length){alert("Ajoute au moins une commande.");return}
+ const target=$("#sequenceTarget").value;if(!confirm("Lancer « "+p.name+" » avec "+p.steps.length+" étape(s) sur "+(target==="both"?"Twitch + Kick":target)+" ? Les commandes seront envoyées dans l'ordre défini."))return;
+ sequenceClearClocks();sequenceIndex=0;sequenceRunning=true;sequencePaused=false;sequenceUI();sequenceRunStep();
+};
+$("#sequencePause").onclick=()=>{if(!sequenceRunning||sequencePaused)return;sequenceRemaining=Math.max(0,sequenceDue-Date.now());sequenceClearClocks();sequencePaused=true;sequenceUI();$("#sequenceProgress").textContent="En pause · "+Math.ceil(sequenceRemaining/1000)+" s restantes avant la prochaine commande."};
+$("#sequenceResume").onclick=()=>{if(!sequenceRunning||!sequencePaused)return;sequencePaused=false;sequenceDue=Date.now()+sequenceRemaining;sequenceUI();if(sequenceRemaining<=0){sequenceRunStep();return}sequenceTick();sequenceTicker=setInterval(sequenceTick,1000);sequenceTimer=setTimeout(()=>{sequenceClearClocks();sequenceRunStep()},sequenceRemaining)};
+$("#sequenceStop").onclick=()=>sequenceStop("Séquence arrêtée manuellement.");
+sequenceUI();
+
 harvestRender();
 for(const platform of ["twitch","kick"]){
  const grid=$("#"+platform+"HarvestGrid");
