@@ -68,6 +68,11 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 .barbe-toggle{display:flex;align-items:center;gap:9px;padding:10px 13px;border:1px solid #71512f;background:#38291d;border-radius:10px;color:#ffe0b0}
 .barbe-toggle input{width:auto;accent-color:#e4a34e}
 .barbe-actions{display:flex;gap:9px;flex-wrap:wrap}
+.barbe-modes{align-items:stretch}
+.barbe-modes .barbe-toggle{flex:1;min-width:220px}
+.harvest-card .toolbar button{display:inline-flex!important;visibility:visible!important;opacity:1!important;min-height:36px}
+.harvest-card .dual-send{display:block!important;visibility:visible!important;opacity:1!important;min-height:34px}
+.harvest-card .toolbar{display:flex!important;visibility:visible!important;opacity:1!important}
 .barbe-actions button{border-color:#8a653d;background:#49321f}
 .barbe-actions button.primary{background:#a66a2d;border-color:#c28743;color:#fff}
 .barbe-status{font-size:13px;color:#e9c99c}
@@ -112,11 +117,12 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
   <div class="barbe-title"><div class="barbe-emblem" aria-hidden="true">🏴‍☠️</div><div><span class="platform-kicker">ÉVÉNEMENT SPÉCIAL</span><h2 style="margin:2px 0 0">Défense contre Barbe Noire</h2></div></div>
   <span id="barbeStatus" class="status wait">Surveillance inactive</span>
  </div>
- <p>Détecte les annonces d'attaque dans le flux commun, que Barbe Noire cible Ashta66 sur Twitch, Ashta sur Kick ou un autre joueur. Trois actions sont nécessaires pour le faire fuir.</p>
- <div class="barbe-controls">
-  <label class="barbe-toggle"><input type="checkbox" id="barbeAuto"> Activer la défense automatique</label>
-  <span class="barbe-status" id="barbeDetail">Surveillance désactivée. Le lancement manuel reste disponible.</span>
+ <p>Deux automatismes indépendants : protège-toi personnellement ou défends les autres joueurs lorsque Barbe Noire les attaque.</p>
+ <div class="barbe-controls barbe-modes">
+  <label class="barbe-toggle"><input type="checkbox" id="barbeAutoSelf"> Défense automatique contre moi</label>
+  <label class="barbe-toggle"><input type="checkbox" id="barbeAutoGeneral"> Défense automatique générale (autres joueurs)</label>
  </div>
+ <span class="barbe-status" id="barbeDetail">Les deux défenses automatiques sont désactivées. Le lancement manuel reste disponible.</span>
  <div class="barbe-sound-row">
   <span class="barbe-sound-status" id="barbeSoundStatus">Alerte sonore désactivée</span>
   <button id="barbeSoundToggle">Activer l'alerte sonore</button>
@@ -188,8 +194,15 @@ function stopHarvest(id,target){const key=harvestKey(id,target),t=harvestTimers.
 function startHarvest(id,target,ask=true,delayMs=0){const key=harvestKey(id,target);if(harvestTimers.has(key))return true;const interval=Number($("#interval-"+target+"-"+id)?.value||$("#interval-twitch-"+id)?.value);if(!Number.isFinite(interval)||interval<1||interval>240){alert("Choisis un intervalle entre 1 et 240 minutes.");return false}if(ask&&!confirm("Autoriser l'envoi automatique de "+harvestCommands[id]+" toutes les "+interval+" minute(s) sur "+(target==="both"?"Twitch + Kick":target==="twitch"?"Twitch":"Kick")+" ?"))return false;const entry={initial:null,repeat:null};entry.initial=setTimeout(async()=>{if(!harvestTimers.has(key))return;try{if(Date.now()-harvestLastSent>=12000)await sendHarvest(id,target)}catch(e){stopHarvest(id,target);alert("Automatisme "+harvestCommands[id]+" arrêté : "+e.message);return}entry.repeat=setInterval(async()=>{if(Date.now()-harvestLastSent<12000)return;try{await sendHarvest(id,target)}catch(e){stopHarvest(id,target);alert("Automatisme "+harvestCommands[id]+" arrêté : "+e.message)}},interval*60000)},delayMs);harvestTimers.set(key,entry);harvestState(id,target,true);harvestStatus();harvestLog("Mode auto activé pour "+harvestCommands[id]+" ("+(target==="both"?"Twitch + Kick":target)+")");return true}
 function harvestAutoBatch(target){const ids=Object.keys(harvestCommands);if(!confirm("CONFIRMATION — autoriser les 6 commandes à être envoyées automatiquement sur "+(target==="both"?"Twitch + Kick":target)+" ? Chaque commande utilisera son intervalle individuel. La page devra rester ouverte."))return;ids.forEach((id,index)=>startHarvest(id,target,false,index*15000))}
 harvestRender();
-document.querySelectorAll("[data-send]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await sendHarvest(b.dataset.send,b.dataset.platform)}catch(e){alert(e.message)}finally{b.disabled=false}});
-document.querySelectorAll("[data-auto]").forEach(b=>b.onclick=()=>{const id=b.dataset.auto,target=b.dataset.platform;if(harvestTimers.has(harvestKey(id,target)))stopHarvest(id,target);else startHarvest(id,target,true)});
+for(const platform of ["twitch","kick"]){
+ const grid=$("#"+platform+"HarvestGrid");
+ grid.addEventListener("click",async e=>{
+  const send=e.target.closest("[data-send]");
+  if(send){send.disabled=true;try{await sendHarvest(send.dataset.send,send.dataset.platform)}catch(err){alert(err.message)}finally{send.disabled=false}return}
+  const auto=e.target.closest("[data-auto]");
+  if(auto){const id=auto.dataset.auto,target=auto.dataset.platform;if(harvestTimers.has(harvestKey(id,target)))stopHarvest(id,target);else startHarvest(id,target,true)}
+ });
+}
 
 $("#twitchAllAuto").onclick=()=>harvestAutoBatch("twitch");$("#kickAllAuto").onclick=()=>harvestAutoBatch("kick");
 $("#twitchStopAll").onclick=()=>{for(const id of Object.keys(harvestCommands))stopHarvest(id,"twitch");harvestLog("Automatisations Twitch arrêtées")};
@@ -199,7 +212,7 @@ window.addEventListener("beforeunload",()=>{for(const t of harvestTimers.values(
 
 
 /* Barbe Noire: detect attack announcements and defend with three paced actions */
-const barbeState={auto:false,running:false,lastTrigger:new Map(),events:new Set(),soundEnabled:false,alarmActive:false,alarmMuted:false,audioContext:null,alarmTimer:null};
+const barbeState={autoSelf:false,autoGeneral:false,running:false,lastTrigger:new Map(),events:new Set(),soundEnabled:false,alarmActive:false,alarmMuted:false,audioContext:null,alarmTimer:null};
 const barbeSequence=["!fouet barbe","!etoileninja barbe","!fouet barbe"];
 function barbeLog(message,kind=""){harvestLog("🏴‍☠️ Barbe Noire · "+message,kind)}
 function barbeEnsureAudio(){
@@ -232,25 +245,21 @@ function barbeStopAlarm(mute=false){
  $("#barbeSoundStop").disabled=true;
  $("#barbeSoundStatus").textContent=barbeState.soundEnabled?(mute?"Alerte coupée pour cette attaque":"Alerte sonore activée · en attente d'une attaque"):"Alerte sonore désactivée";
 }
+function barbeNormalize(message){return message.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()}
 function barbeIsAttackEnd(message){
- const t=message.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
- return /barbe\\s*noire|barbenoire/.test(t)&&/(s'enfuit|fuit|a fui|est parti|disparait|a disparu|repousse|a ete repousse|attaque est terminee|n'attaque plus|a cesse d'attaquer|vaincu)/.test(t);
+ const t=barbeNormalize(message);
+ return /barbe\s*noire|barbenoire/.test(t)&&/(s'enfuit|fuit|a fui|est parti|disparait|a disparu|repousse|a ete repousse|attaque est terminee|n'attaque plus|a cesse d'attaquer|vaincu)/.test(t);
 }
 function barbeIsAttackAnnouncement(message){
- const t=message.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
- const hasName=/barbe\\s*noire|barbenoire/.test(t);
- const hasAttack=/attaque|attaqu[eé]|vient\\s+d'?attaquer|s'en\\s+prend|agresse|assaille|defi[eé]|apparait|surgit|debarque/.test(t);
- return hasName&&hasAttack;
+ const t=barbeNormalize(message);
+ return /barbe\s*noire|barbenoire/.test(t)&&/attaque|attaqu[eé]|vient\s+d'?attaquer|s'en\s+prend|agresse|assaille|defi[eé]|apparait|surgit|debarque/.test(t);
 }
 function barbeTargetInfo(message,platform){
- const t=message.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
- const selfNames=platform==="twitch"?["ashta66"]:["ashta"];
- const targets=[];
- for(const name of selfNames)if(new RegExp("(^|[^a-z0-9_])"+name+"([^a-z0-9_]|$)").test(t))targets.push("toi");
- const patterns=[/attaque\\s+([a-z0-9_]+)/,/attaqu[eé]\\s+([a-z0-9_]+)/,/s'en\\s+prend\\s+a\\s+([a-z0-9_]+)/,/([a-z0-9_]+)\\s+(?:est\\s+)?attaqu[eé]/,/([a-z0-9_]+)\\s+se\\s+fait\\s+attaquer/];
- for(const re of patterns){const m=t.match(re);if(m?.[1]&&!selfNames.includes(m[1]))targets.push("un autre joueur");}
- if(!targets.length)targets.push("un joueur");
- return [...new Set(targets)].join(" / ");
+ const t=barbeNormalize(message),selfNames=platform==="twitch"?["ashta66"]:["ashta"];
+ for(const name of selfNames)if(new RegExp("(^|[^a-z0-9_])"+name+"([^a-z0-9_]|$)").test(t))return "toi";
+ const patterns=[/attaque\s+([a-z0-9_]+)/,/attaqu[eé]\s+([a-z0-9_]+)/,/s'en\s+prend\s+a\s+([a-z0-9_]+)/,/([a-z0-9_]+)\s+(?:est\s+)?attaqu[eé]/,/([a-z0-9_]+)\s+se\s+fait\s+attaquer/];
+ for(const re of patterns){const m=t.match(re);if(m?.[1]&&!selfNames.includes(m[1]))return "un autre joueur"}
+ return "un autre joueur";
 }
 async function sendBarbeCommand(command,platform){
  if(platform==="twitch"){
@@ -284,21 +293,33 @@ async function launchBarbeDefense(platform,reason="Lancement manuel"){
  finally{barbeState.running=false;$("#barbeManualTwitch").disabled=false;$("#barbeManualKick").disabled=false}
 }
 function detectBarbeNoire(platform,user,message){
+ if(barbeIsAttackEnd(message)){barbeStopAlarm(false);barbeLog("Fin d'attaque détectée : alerte sonore arrêtée.","ok");return}
  if(!barbeIsAttackAnnouncement(message))return;
- const key=platform+":"+message.toLowerCase().replace(/\\s+/g," ").trim();
- if(barbeState.events.has(key))return;barbeState.events.add(key);if(barbeState.events.size>100)barbeState.events.delete(barbeState.events.values().next().value);
- const target=barbeTargetInfo(message,platform);
+ const target=barbeTargetInfo(message,platform),isSelf=target==="toi";
+ const key=platform+":"+message.toLowerCase().replace(/\s+/g," ").trim();
+ if(barbeState.events.has(key))return;
+ barbeState.events.add(key);if(barbeState.events.size>100)barbeState.events.delete(barbeState.events.values().next().value);
  barbeLog("Attaque détectée sur "+platform+" : "+target+" (annonce de "+user+").");
- if(!barbeState.auto){$("#barbeDetail").textContent="Attaque repérée sur "+platform+" ("+target+"). Active l'auto ou utilise le bouton manuel.";return}
- const now=Date.now(),last=barbeState.lastTrigger.get(platform)||0;
+ if(isSelf){barbeState.alarmMuted=false;barbeStartAlarm()}
+ const enabled=isSelf?barbeState.autoSelf:barbeState.autoGeneral;
+ if(!enabled){
+  $("#barbeDetail").textContent=isSelf?"Barbe Noire t'attaque sur "+platform+" : défense personnelle désactivée.":"Barbe Noire attaque un autre joueur sur "+platform+" : défense générale désactivée.";
+  return;
+ }
+ const cooldownKey=platform+":"+(isSelf?"self":"general"),now=Date.now(),last=barbeState.lastTrigger.get(cooldownKey)||0;
  if(now-last<45000){barbeLog("Nouvelle annonce ignorée : délai de sécurité de 45 s.");return}
- barbeState.lastTrigger.set(platform,now);
- launchBarbeDefense(platform,"Détection automatique · "+target);
+ barbeState.lastTrigger.set(cooldownKey,now);
+ launchBarbeDefense(platform,"Détection automatique · "+(isSelf?"attaque contre toi":"attaque contre un autre joueur"));
 }
-$("#barbeAuto").addEventListener("change",e=>{
- barbeState.auto=e.target.checked;
- status("#barbeStatus",barbeState.auto?"Surveillance active":"Surveillance inactive",barbeState.auto?"ok":"wait");
- $("#barbeDetail").textContent=barbeState.auto?"Détection activée sur Twitch et Kick. Défense lancée uniquement à l'annonce d'une attaque.":"Surveillance désactivée. Le lancement manuel reste disponible.";
+$("#barbeAutoSelf").addEventListener("change",e=>{
+ barbeState.autoSelf=e.target.checked;
+ status("#barbeStatus",(barbeState.autoSelf||barbeState.autoGeneral)?"Surveillance active":"Surveillance inactive",(barbeState.autoSelf||barbeState.autoGeneral)?"ok":"wait");
+ $("#barbeDetail").textContent="Défense personnelle : "+(barbeState.autoSelf?"activée":"désactivée")+" · Défense générale : "+(barbeState.autoGeneral?"activée":"désactivée")+".";
+});
+$("#barbeAutoGeneral").addEventListener("change",e=>{
+ barbeState.autoGeneral=e.target.checked;
+ status("#barbeStatus",(barbeState.autoSelf||barbeState.autoGeneral)?"Surveillance active":"Surveillance inactive",(barbeState.autoSelf||barbeState.autoGeneral)?"ok":"wait");
+ $("#barbeDetail").textContent="Défense personnelle : "+(barbeState.autoSelf?"activée":"désactivée")+" · Défense générale : "+(barbeState.autoGeneral?"activée":"désactivée")+".";
 });
 $("#barbeSoundToggle").onclick=async()=>{
  try{
