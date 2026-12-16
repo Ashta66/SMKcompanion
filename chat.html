@@ -38,7 +38,8 @@
 const $=s=>document.querySelector(s), enc=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const rand=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return Array.from(a,x=>x.toString(16).padStart(2,"0")).join("")};
 const session={twToken:sessionStorage.getItem("smk_tw_token"),twUser:null,ws:null,kiToken:sessionStorage.getItem("smk_ki_token")};
-let seen=new Set();\nlet twBroadcasterId=null;
+let seen=new Set();
+let twBroadcasterId=null;
 function status(id,text,kind=""){const e=$(id);e.textContent=text;e.className="status "+kind}
 function addMessage(platform,user,text,time=new Date()){const feed=$("#feed");if(feed.querySelector(".empty"))feed.innerHTML="";const d=document.createElement("div");d.className="msg";const top=document.createElement("div");const b=document.createElement("b");b.textContent=user;const sm=document.createElement("small");sm.textContent=" · "+platform+" · "+time.toLocaleTimeString("fr-FR");top.append(b,sm);const body=document.createElement("div");body.textContent=text;d.append(top,body);feed.append(d);feed.scrollTop=feed.scrollHeight;analyse(platform,user,text)}
 function analyse(platform,user,text){const t=text.toLowerCase(),signals=[];if(/![a-z0-9_]+/i.test(text)){signals.push("Commande repérée");}if(/quête|mission|réussi|validé|terminé|bravo|erreur|impossible|récompense|indice/i.test(t)){signals.push("Réponse ou indice possible");}if(signals.length){const line=document.createElement("p");line.textContent="["+platform+"] "+user+" : "+signals.join(" · ")+" — "+text;$("#signals").prepend(line);while($("#signals").children.length>30)$("#signals").lastChild.remove()}}
