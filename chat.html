@@ -94,6 +94,7 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 .knowledge-tag.help{background:#51401f;color:#ffdc91}
 .knowledge-empty{padding:18px;text-align:center;color:var(--muted)}
 @media(max-width:640px){.knowledge-tools,.knowledge-list{grid-template-columns:1fr}}
+.knowledge-observation{margin-top:9px;padding:9px 10px;border-left:2px solid #8b7cff;background:#20202b;border-radius:7px;font-size:12px;color:#d5d1e2}.knowledge-observation b{display:block;color:#c9bdff;font-size:10px;letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px}.knowledge-observation p{margin:0;color:#d5d1e2;font-size:12px}.knowledge-observation small{display:block;color:#9996a5;margin-top:5px;font-size:10px}
 </style></head><body>
 <header class="site-header"><div class="header-inner"><div><div class="brand">SMK COMPANION <span>／ YOTOYCARRED</span></div><h1>Le salon de discussion</h1><p>Deux plateformes, un seul espace de suivi.</p></div><a class="back" href="./index.html">← Compagnon</a></div></header>
 <main>
@@ -171,7 +172,7 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
  <p>Les effets documentés sont séparés des simples mentions du bot. Les nouvelles commandes repérées dans les chats sont ajoutées comme « à vérifier ».</p>
  <div class="knowledge-tools"><input id="knowledgeSearch" type="search" placeholder="Rechercher une commande, un objet ou un effet…"><select id="knowledgeCategory"><option value="all">Toutes les catégories</option><option value="Récolte">Récolte</option><option value="Inventaire & économie">Inventaire & économie</option><option value="Construction">Construction</option><option value="Fabrication">Fabrication</option><option value="Combat & événements">Combat & événements</option><option value="Trukemons">Trukemons</option><option value="Social & divers">Social & divers</option><option value="À vérifier">À vérifier</option></select></div>
  <div class="knowledge-list" id="knowledgeList"></div>
- <p class="muted" style="font-size:11px;margin:12px 0 0">Les observations automatiques sont conservées dans ce navigateur. Aucune commande inconnue n'est ajoutée aux boutons ou envoyée automatiquement.</p>
+ <p class="muted" style="font-size:11px;margin:12px 0 0">Les réponses du bot sont rapprochées des commandes récentes. Les résultats, erreurs, prérequis et recettes restent des indices à confirmer. Tout est conservé dans ce navigateur ; aucune commande inconnue n'est ajoutée aux boutons ou envoyée automatiquement.</p>
 </section>
 <section class="panel"><h2>Analyse automatique</h2><p id="analysis">Les messages seront classés ici : commandes, réponses du jeu, indices possibles et conversations ordinaires. Les déductions resteront des hypothèses tant qu'elles ne seront pas vérifiées.</p><div id="signals"></div></section>
 <section class="panel"><div class="row"><h2>Flux commun</h2><span id="liveStatus" class="status wait">En attente de connexion</span></div><p>Les messages Twitch apparaîtront ici dès que l'autorisation et l'abonnement EventSub auront réussi.</p>
@@ -213,6 +214,7 @@ function analyse(platform,user,text){
   item.platforms[platform]=(item.platforms[platform]||0)+1;
  }
  knowledgeObserve(matches,isBot,platform,text);
+ if(isBot)knowledgeCaptureBotReply(platform,text);else if(matches.length)knowledgeQueuePlayerCommands(platform,text);
  if(matches.length){signals.push(matches.length+" commande(s) repérée(s)"+(isBot?" dans une réponse du bot":" dans un message de joueur"));saveDiscovery();renderDiscovery()}
  if(/réussi|trouve|attrape|achete|achète|vendu|récompense|cadeau|plus que|impossible|déjà vendu/i.test(t))signals.push("Résultat ou condition de jeu");
  if(/débloquer|disponible|tapez|écris|pour voir|pour recevoir|pour aider/i.test(t))signals.push("Message d'aide du jeu");
@@ -253,6 +255,40 @@ const knowledgeSeed=[
 ];
 const knowledgeData=(()=>{try{const saved=JSON.parse(localStorage.getItem(knowledgeKey)||"{}");const merged={};for(const item of knowledgeSeed)merged[item.cmd]={...item,...(saved[item.cmd]||{})};for(const [cmd,item] of Object.entries(saved))if(!merged[cmd])merged[cmd]=item;return merged}catch{return Object.fromEntries(knowledgeSeed.map(x=>[x.cmd,{...x}]))}})();
 function knowledgeSave(){try{localStorage.setItem(knowledgeKey,JSON.stringify(knowledgeData))}catch{}}
+
+const knowledgePending=[];
+function knowledgeQueuePlayerCommands(platform,text){
+ const matches=[...text.matchAll(/!([a-zà-ÿ0-9_]+)(?:\\s+([a-zà-ÿ0-9_]+))?/gi)];
+ for(const m of matches){
+  const cmd="!"+m[1].toLowerCase()+(m[2]&&!/^\\d+$/.test(m[2])?" "+m[2].toLowerCase():"");
+  knowledgePending.push({cmd,platform,at:Date.now(),source:text.slice(0,180)});
+ }
+ while(knowledgePending.length>30)knowledgePending.shift();
+}
+function knowledgeReplyType(text){
+ const t=text.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
+ if(/recette|pour fabriquer|fabrication|il faut.*\\d|necessite.*\\d|ingredients?/.test(t))return "Recette / ingrédients";
+ if(/impossible|pas assez|manque|insuffisant|tu dois|il te faut|necessite|prerequis|deja /.test(t))return "Condition / prérequis";
+ if(/erreur|echec|échoue|ne peux pas|ne peut pas|invalide|introuvable|indisponible/.test(t))return "Erreur / refus";
+ if(/reussi|réussi|gagne|gagné|recois|reçu|reçoit|achete|acheté|vendu|attrape|capture|recompense|cadeau|voici|tu obtiens|tu as obtenu/.test(t))return "Résultat";
+ if(/pour .*tape|commande .*permet|permet de|sert a|sert à|affiche|consulter|pour voir|pour obtenir|débloquer|debloquer/.test(t))return "Aide / fonctionnement";
+ return "";
+}
+function knowledgeCaptureBotReply(platform,text){
+ const type=knowledgeReplyType(text);
+ if(!type)return;
+ const now=Date.now(),idx=knowledgePending.findLastIndex(x=>x.platform===platform&&now-x.at<25000);
+ if(idx<0)return;
+ const pending=knowledgePending.splice(idx,1)[0];
+ const item=knowledgeData[pending.cmd]||(knowledgeData[pending.cmd]={cmd:pending.cmd,category:"À vérifier",effect:"Commande repérée dans le chat. Son effet n'est pas encore documenté.",status:"unknown",proof:"Détectée automatiquement dans les messages."});
+ item.botReplies=(item.botReplies||0)+1;
+ item.observations=Array.isArray(item.observations)?item.observations:[];
+ item.observations.unshift({type,text:text.slice(0,300),platform,at:new Date(now).toLocaleString("fr-FR")});
+ item.observations=item.observations.slice(0,5);
+ item.lastReplyType=type;
+ item.lastReplyAt=new Date(now).toLocaleString("fr-FR");
+ knowledgeSave();knowledgeRender();
+}
 function knowledgeObserve(matches,isBot,platform,text){
  const unique=new Set();
  for(const m of matches){const cmd="!"+m[1].toLowerCase()+(m[2]&&!/^\d+$/.test(m[2])?" "+m[2].toLowerCase():"");if(unique.has(cmd))continue;unique.add(cmd);
@@ -269,7 +305,9 @@ function knowledgeRender(){
  $("#knowledgeCount").textContent=all.length+" commandes";
  list.innerHTML="";
  if(!rows.length){list.innerHTML='<div class="knowledge-empty">Aucune commande ne correspond à la recherche.</div>';return}
- for(const item of rows){const card=document.createElement("article");card.className="knowledge-item";const name=document.createElement("code");name.textContent=item.cmd;const desc=document.createElement("p");desc.textContent=item.effect;const proof=document.createElement("p");proof.className="muted";proof.textContent=item.proof||"Observation automatique";proof.style.fontSize="11px";const tags=document.createElement("div");tags.className="knowledge-meta";const statusTag=document.createElement("span");statusTag.className="knowledge-tag "+(item.status==="confirmed"?"confirmed":item.status==="help"?"help":"");statusTag.textContent=item.status==="confirmed"?"Effet observé":item.status==="help"?"Mentionnée par le bot":"À vérifier";tags.append(statusTag);const usage=document.createElement("span");usage.className="knowledge-tag";usage.textContent=(item.playerUses||0)+" usage(s) joueur · "+(item.botMentions||0)+" mention(s) bot";tags.append(usage);const platform=document.createElement("span");platform.className="knowledge-tag";platform.textContent=Object.keys(item.platforms||{}).join(" + ")||"Base initiale";tags.append(platform);card.append(name,desc,proof,tags);list.append(card)}
+ for(const item of rows){const card=document.createElement("article");card.className="knowledge-item";const name=document.createElement("code");name.textContent=item.cmd;const desc=document.createElement("p");desc.textContent=item.effect;const proof=document.createElement("p");proof.className="muted";proof.textContent=item.proof||"Observation automatique";proof.style.fontSize="11px";const tags=document.createElement("div");tags.className="knowledge-meta";const statusTag=document.createElement("span");statusTag.className="knowledge-tag "+(item.status==="confirmed"?"confirmed":item.status==="help"?"help":"");statusTag.textContent=item.status==="confirmed"?"Effet observé":item.status==="help"?"Mentionnée par le bot":"À vérifier";tags.append(statusTag);const usage=document.createElement("span");usage.className="knowledge-tag";usage.textContent=(item.playerUses||0)+" usage(s) joueur · "+(item.botMentions||0)+" mention(s) bot";tags.append(usage);const platform=document.createElement("span");platform.className="knowledge-tag";platform.textContent=Object.keys(item.platforms||{}).join(" + ")||"Base initiale";tags.append(platform);card.append(name,desc,proof,tags);
+  if(item.observations?.length){const obs=document.createElement("div");obs.className="knowledge-observation";const heading=document.createElement("b");heading.textContent="Dernière réponse associée · "+item.observations[0].type;const body=document.createElement("p");body.textContent="« "+item.observations[0].text+" »";const meta=document.createElement("small");meta.textContent=item.observations[0].platform+" · "+item.observations[0].at+" · association automatique à confirmer";obs.append(heading,body,meta);card.append(obs)}
+  list.append(card)}
 }
 $("#knowledgeSearch").addEventListener("input",knowledgeRender);$("#knowledgeCategory").addEventListener("change",knowledgeRender);knowledgeSave();knowledgeRender();
 
