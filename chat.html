@@ -181,7 +181,7 @@ function renderDiscovery(){
 function analyse(platform,user,text){
  const t=text.toLowerCase(),signals=[];
  const isBot=/lebruitdesbot/i.test(user);
- const matches=[...text.matchAll(/!([a-zà-ÿ0-9_]+)(?:\\s+([a-zà-ÿ0-9_]+))?/gi)];
+ const matches=[...text.matchAll(/!([a-zà-ÿ0-9_]+)(?:\s+([a-zà-ÿ0-9_]+))?/gi)];
  const unique=new Set();
  for(const m of matches){
   const cmd="!"+m[1].toLowerCase()+(m[2]&&!/^([0-9]+)$/.test(m[2])?" "+m[2].toLowerCase():"");
