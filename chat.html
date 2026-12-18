@@ -258,16 +258,16 @@ function knowledgeSave(){try{localStorage.setItem(knowledgeKey,JSON.stringify(kn
 
 const knowledgePending=[];
 function knowledgeQueuePlayerCommands(platform,text){
- const matches=[...text.matchAll(/!([a-zà-ÿ0-9_]+)(?:\\s+([a-zà-ÿ0-9_]+))?/gi)];
+ const matches=[...text.matchAll(/!([a-zà-ÿ0-9_]+)(?:\s+([a-zà-ÿ0-9_]+))?/gi)];
  for(const m of matches){
-  const cmd="!"+m[1].toLowerCase()+(m[2]&&!/^\\d+$/.test(m[2])?" "+m[2].toLowerCase():"");
+  const cmd="!"+m[1].toLowerCase()+(m[2]&&!/^\d+$/.test(m[2])?" "+m[2].toLowerCase():"");
   knowledgePending.push({cmd,platform,at:Date.now(),source:text.slice(0,180)});
  }
  while(knowledgePending.length>30)knowledgePending.shift();
 }
 function knowledgeReplyType(text){
- const t=text.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
- if(/recette|pour fabriquer|fabrication|il faut.*\\d|necessite.*\\d|ingredients?/.test(t))return "Recette / ingrédients";
+ const t=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ if(/recette|pour fabriquer|fabrication|il faut.*\d|necessite.*\d|ingredients?/.test(t))return "Recette / ingrédients";
  if(/impossible|pas assez|manque|insuffisant|tu dois|il te faut|necessite|prerequis|deja /.test(t))return "Condition / prérequis";
  if(/erreur|echec|échoue|ne peux pas|ne peut pas|invalide|introuvable|indisponible/.test(t))return "Erreur / refus";
  if(/reussi|réussi|gagne|gagné|recois|reçu|reçoit|achete|acheté|vendu|attrape|capture|recompense|cadeau|voici|tu obtiens|tu as obtenu/.test(t))return "Résultat";
@@ -277,7 +277,7 @@ function knowledgeReplyType(text){
 function knowledgeCaptureBotReply(platform,text){
  const type=knowledgeReplyType(text);
  if(!type)return;
- const now=Date.now(),idx=knowledgePending.findLastIndex(x=>x.platform===platform&&now-x.at<25000);
+ const now=Date.now();let idx=-1;for(let i=knowledgePending.length-1;i>=0;i--){if(knowledgePending[i].platform===platform&&now-knowledgePending[i].at<25000){idx=i;break}}
  if(idx<0)return;
  const pending=knowledgePending.splice(idx,1)[0];
  const item=knowledgeData[pending.cmd]||(knowledgeData[pending.cmd]={cmd:pending.cmd,category:"À vérifier",effect:"Commande repérée dans le chat. Son effet n'est pas encore documenté.",status:"unknown",proof:"Détectée automatiquement dans les messages."});
