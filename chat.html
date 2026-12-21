@@ -380,7 +380,11 @@ function inventoryObserve(platform,user,text,time){
  // Sur Kick, la commande du compte connecté suffit : le bot n'inclut pas toujours le @pseudo.
  // Sur Twitch, on conserve aussi la vérification explicite de @Ashta66.
  const hasInventorySignature=/[0-9][0-9 .,_]*\s*GameFlouz/i.test(text)&&/\b[0-9]+\s+objets?\b/i.test(text);
-  if(!looksLikeInventory||(key==="twitch"&&(!isKnownBot||!mentionsOwner))||(key==="kick"&&!isKnownBot&&!hasInventorySignature&&!mentionsOwner))return;
+ // Le bot peut répondre sans mentionner le joueur. Pour !trukemons, son
+ // message peut aussi être une simple liste de noms sans mot-clé "inventaire".
+ const isTrukemonRequest=/!trukemons?/i.test(active.command);
+ const relevantReply=looksLikeInventory||mentionsOwner||isTrukemonRequest;
+ if(!relevantReply||(!isKnownBot&&!hasInventorySignature))return;
  active.raw.push(text.slice(0,1200));
  const raw=active.raw.join("\n"),previous=inventoryState.data[key];
  inventoryState.data[key]={platform:key==="kick"?"Kick":"Twitch",owner:key==="kick"?"Ashta":"Ashta66",command:active.command,at:new Date().toLocaleString("fr-FR"),raw:active.raw.slice(),entries:inventoryParse(raw),history:Array.isArray(previous?.history)?previous.history:[]};
@@ -392,6 +396,9 @@ function inventoryObserve(platform,user,text,time){
    list.push(snapshot);current.history=list.slice(-30);inventorySave();if(inventoryState.platform===key)inventoryRender();
   }
   inventoryTimers[key]=null;
+  // La capture se clôt après 3 s sans nouveau message du bot.
+  if(inventoryState.active[key]===active)inventoryState.active[key]=null;
+  if(inventoryState.platform===key)inventoryRender();
  },3000);
  inventorySave();
  if(inventoryState.platform===key){$("#inventoryStatus").textContent="Inventaire personnel reçu pour "+(key==="kick"?"Ashta":"Ashta66");inventoryRender()}
