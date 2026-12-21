@@ -376,7 +376,7 @@ function analyse(platform,user,text){
   item.platforms[platform]=(item.platforms[platform]||0)+1;
  }
  knowledgeObserve(matches,isBot,platform,text);
- if(isBot){knowledgeCaptureBotReply(platform,text);conditionalObserveBot(platform,text)}else if(matches.length)knowledgeQueuePlayerCommands(platform,text);if(isBot)sequenceHandleBotReply(platform,user,text);
+ if(isBot){knowledgeCaptureBotReply(platform,text);conditionalObserveBot(platform,text);sequenceSuggestFromReply(platform,text)}else if(matches.length)knowledgeQueuePlayerCommands(platform,text);if(isBot)sequenceHandleBotReply(platform,user,text);
  if(matches.length){signals.push(matches.length+" commande(s) repérée(s)"+(isBot?" dans une réponse du bot":" dans un message de joueur"));saveDiscovery();renderDiscovery()}
  if(/réussi|trouve|attrape|achete|achète|vendu|récompense|cadeau|plus que|impossible|déjà vendu/i.test(t))signals.push("Résultat ou condition de jeu");
  if(/débloquer|disponible|tapez|écris|pour voir|pour recevoir|pour aider/i.test(t))signals.push("Message d'aide du jeu");
@@ -701,23 +701,26 @@ function sequenceAssessReply(text){
  return {status:"Résultat incertain",kind:"info",advice:"Je ne peux pas conclure à une réussite ou à un échec avec certitude. Vérifie le message et ton état de jeu."};
 }
 
-function sequenceSuggestFromReply(text){
+function sequenceSuggestFromReply(platform,text){
  const t=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();let id="",command="",why="";
  if(/canne a peche|canne de peche|canne.*manqu|pas de canne|sans canne/.test(t)){command="!fabriquer canne";why="Le bot mentionne une canne à pêche manquante. Recette connue : 3 bois et 2 bambous. Vérifie tes matériaux avant l’envoi."}
  else if(/pas assez de bois|bois insuffisant|manque.*bois/.test(t)){id="cueillir";command="!cueillir";why="Le message indique un manque de bois. La cueillette est documentée ; vérifie ensuite ton inventaire."}
  else if(/pas assez de pierre|pierre insuffisante|manque.*pierre/.test(t)){id="miner";command="!miner";why="Le message indique un manque de pierre. Le minage est documenté ; vérifie ensuite ton inventaire."}
  else if(/pas assez de bambou|manque.*bambou/.test(t)){id="cueillir";command="!cueillir";why="Le message indique un manque de bambou. La cueillette peut en fournir ; vérifie ensuite ton inventaire."}
  const panel=$("#sequenceSuggestion");if(!command){panel.classList.remove("visible");return}
- panel.dataset.command=command;panel.dataset.id=id;$("#sequenceSuggestionTitle").textContent="Préparation suggérée · "+command;
- $("#sequenceSuggestionText").textContent=why+" Proposition uniquement : aucune commande n’est envoyée.";panel.classList.add("visible");
+ panel.dataset.command=command;panel.dataset.id=id;panel.dataset.target=platform?String(platform).toLowerCase():$("#sequenceTarget").value;
+ $("#sequenceSuggestionTitle").textContent="Préparation suggérée · "+command;
+ $("#sequenceSuggestionText").textContent=why+" Détecté sur "+(String(platform).toLowerCase()==="twitch"?"Twitch":String(platform).toLowerCase()==="kick"?"Kick":"la conversation")+". Proposition uniquement : aucune commande n’est envoyée.";
+ $("#sequenceSuggestionAdd").textContent=sequenceRunning?"Ajouter à la séquence":"Préparer la commande";
+ panel.classList.add("visible");
 }
-$("#sequenceSuggestionAdd").onclick=()=>{const panel=$("#sequenceSuggestion"),id=panel.dataset.id;if(id&&harvestCommands[id]){sequenceProfiles[sequenceCurrent].steps.push({id,delay:0,unit:"min"});sequencePersist();sequenceStepsRender();sequenceUI();$("#sequenceProgress").textContent="Étape ajoutée à la séquence. Enregistre puis lance avec confirmation."}else{$("#customCommandInput").value=panel.dataset.command;$("#customCommandTarget").value=$("#sequenceTarget").value;$("#customCommandInput").focus();$("#sequenceProgress").textContent="Commande préparée dans le champ libre ; elle ne sera envoyée qu’après ton clic sur Envoyer."}panel.classList.remove("visible")};
+$("#sequenceSuggestionAdd").onclick=()=>{const panel=$("#sequenceSuggestion"),id=panel.dataset.id,target=panel.dataset.target||$("#sequenceTarget").value;if(sequenceRunning&&id&&harvestCommands[id]){sequenceProfiles[sequenceCurrent].steps.push({id,delay:0,unit:"min"});sequencePersist();sequenceStepsRender();sequenceUI();$("#sequenceProgress").textContent="Étape ajoutée à la séquence. Enregistre puis lance avec confirmation."}else{$("#customCommandInput").value=panel.dataset.command;$("#customCommandTarget").value=target;$("#customCommandInput").focus();$("#sequenceProgress").textContent="Commande préparée pour "+(target==="twitch"?"Twitch":target==="kick"?"Kick":"Twitch + Kick")+" dans le champ libre ; elle ne sera envoyée qu’après ton clic sur Envoyer."}panel.classList.remove("visible")};
 $("#sequenceSuggestionDismiss").onclick=()=>$("#sequenceSuggestion").classList.remove("visible");
 
 function sequenceHandleBotReply(platform,user,text){
  if(!sequenceRunning||!sequenceAwaitingBot)return;
- const target=$("#sequenceTarget").value;if(target!=="both"&&target!==platform)return;
- sequenceAwaitingBot=false;sequenceAwaitingApproval=true;sequencePaused=true;sequenceWaitReply=text.slice(0,240);sequenceAssessment=sequenceAssessReply(text);sequenceSuggestFromReply(text);
+ const target=$("#sequenceTarget").value;if(target!=="both"&&target!==String(platform).toLowerCase())return;
+ sequenceAwaitingBot=false;sequenceAwaitingApproval=true;sequencePaused=true;sequenceWaitReply=text.slice(0,240);sequenceAssessment=sequenceAssessReply(text);sequenceSuggestFromReply(platform,text);
  if(sequenceWaitTimer)clearTimeout(sequenceWaitTimer);sequenceWaitTimer=null;
  $("#sequenceProgress").textContent=sequenceAssessment.status+" · "+sequenceAssessment.advice+" Réponse ("+platform+") : « "+sequenceWaitReply+" »";
  sequenceUI();harvestLog("Réponse du bot reçue sur "+platform+" : "+text.slice(0,180));
