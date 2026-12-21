@@ -80,7 +80,6 @@ export default {
 
     // Kick server-to-server webhook: no browser Origin header is expected.
     if (request.method === "POST" && url.pathname === "/kick/webhook") {
-      if (!env.KICK_CHAT_KV) return json({ error: "Chat storage is not configured" }, 503);
       const rawBody = await request.text();
       if (rawBody.length > 256000) return json({ error: "Payload too large" }, 413);
       const type = request.headers.get("Kick-Event-Type") || "";
@@ -105,8 +104,6 @@ export default {
         console.log(JSON.stringify({ event: "kick_webhook_ignored", type }));
         return json({ ok: true, ignored: true });
       }
-      const duplicate = await env.KICK_CHAT_KV.get("seen:" + id);
-      if (duplicate) return json({ ok: true, duplicate: true });
       const message = payload?.message && typeof payload.message === "object" ? payload.message : payload;
       const sender = message?.sender || payload?.sender;
       const content = typeof message?.content === "string" ? message.content : payload?.content;
@@ -125,7 +122,7 @@ export default {
       };
       console.log(JSON.stringify({ event: "kick_chat_stored", id, sender: sender.username, at: new Date(item.receivedAt).toISOString() }));
       if (!env.KICK_CHAT_DB) return json({ error: "Kick chat database is not configured" }, 503);
-      await env.KICK_CHAT_KV.put("seen:" + id, "1", { expirationTtl: 600 });
+      // D1's PRIMARY KEY on id handles deduplication without consuming KV write quota.
       await env.KICK_CHAT_DB.prepare(
         "INSERT OR IGNORE INTO kick_messages (id, received_at, item_json) VALUES (?, ?, ?)"
       ).bind(id, item.receivedAt, JSON.stringify(item)).run();
