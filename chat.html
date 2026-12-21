@@ -290,7 +290,7 @@ let seen=new Set();
 let twBroadcasterId=null;
 function status(id,text,kind=""){const e=$(id);e.textContent=text;e.className="status "+kind}
 function filterChatFeed(){const q=($("#chatSearch")?.value||"").trim().toLowerCase(),platform=$("#chatPlatformFilter")?.value||"all",kind=$("#chatKindFilter")?.value||"all";for(const item of $("#feed").querySelectorAll(".msg")){const matchText=!q||item.textContent.toLowerCase().includes(q),matchPlatform=platform==="all"||item.dataset.platform===platform,matchKind=kind==="all"||kind==="important"&&item.dataset.important==="true";item.hidden=!(matchText&&matchPlatform&&matchKind)}}
-function addMessage(platform,user,text,time=new Date()){const feed=$("#feed");if(feed.querySelector(".empty"))feed.innerHTML="";const d=document.createElement("div");d.className="msg "+(platform==="Kick"?"msg-kick":"msg-twitch");d.dataset.platform=platform;d.dataset.important=String(!!eventClassify(text)||/barbe\\s*noire|danger|attaque imminente|evenement rare/i.test(text));const top=document.createElement("div");top.className="msg-head";const b=document.createElement("b");b.textContent=user;const sm=document.createElement("small");sm.textContent=(platform==="Kick"?"🟢 KICK":"🟣 TWITCH")+" · "+time.toLocaleTimeString("fr-FR");top.append(b,sm);const body=document.createElement("div");body.className="msg-body";body.textContent=text;d.append(top,body);feed.append(d);filterChatFeed();feed.scrollTop=feed.scrollHeight;inventoryObserve(platform,user,text,time);analyse(platform,user,text);detectBarbeNoire(platform,user,text)}
+function addMessage(platform,user,text,time=new Date()){const feed=$("#feed");if(feed.querySelector(".empty"))feed.innerHTML="";const d=document.createElement("div");d.className="msg "+(platform==="Kick"?"msg-kick":"msg-twitch");d.dataset.platform=platform;d.dataset.important=String(!!eventClassify(text)||/barbe\s*noire|danger|attaque imminente|evenement rare/i.test(text));const top=document.createElement("div");top.className="msg-head";const b=document.createElement("b");b.textContent=user;const sm=document.createElement("small");sm.textContent=(platform==="Kick"?"🟢 KICK":"🟣 TWITCH")+" · "+time.toLocaleTimeString("fr-FR");top.append(b,sm);const body=document.createElement("div");body.className="msg-body";body.textContent=text;d.append(top,body);feed.append(d);filterChatFeed();feed.scrollTop=feed.scrollHeight;inventoryObserve(platform,user,text,time);analyse(platform,user,text);detectBarbeNoire(platform,user,text)}
 
 const inventoryKey="smk_player_inventories_v2";
 const inventoryLegacyKey="smk_player_inventory_v1";
@@ -357,10 +357,9 @@ function inventoryObserve(platform,user,text,time){
  }
  const active=inventoryState.active[key];
  if(!active||now-active.startedAt>45000||!text.trim())return;
- // A reply is accepted only if it comes from the game bot AND explicitly names
- // the account that requested the inventory. This prevents saving another player's bag.
- // La commande Kick vient d'être observée depuis le compte du joueur : dans cette
- // fenêtre dédiée, le bot peut répondre sans répéter le @pseudo. Twitch garde le contrôle strict.
+ // La réponse doit venir du bot du jeu et correspondre à une commande personnelle récente.
+ // Sur Kick, la commande du compte connecté suffit : le bot n'inclut pas toujours le @pseudo.
+ // Sur Twitch, on conserve aussi la vérification explicite de @Ashta66.
  if(!isKnownBot||!looksLikeInventory||(key==="twitch"&&!mentionsOwner))return;
  active.raw.push(text.slice(0,1200));
  const raw=active.raw.join("\n"),previous=inventoryState.data[key];
