@@ -202,7 +202,7 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 </article>
 <article class="panel connection-card kick-card"><div class="row"><h2><span class="platform-dot kick-dot"></span>Kick</h2><span id="kiStatus" class="status">Non connecté</span></div>
 <div class="connection-fields kick-fields"><div><label for="kiClient">Client ID</label><input id="kiClient" value="01M9XX9KCMZ2PKBPD44NQP51TZ" placeholder="Client ID Kick"></div><div><label for="kiChannel">Chaîne</label><input id="kiChannel" value="yotoycarred" placeholder="Nom de la chaîne Kick"></div><div class="worker-field"><label for="kiWorker">Passerelle</label><input id="kiWorker" value="https://smk-kick-auth.ashta66.workers.dev" placeholder="URL du Worker"></div></div>
-<div class="toolbar"><button class="primary" id="kiConnect">Connecter Kick</button><button id="kiSubscribe" disabled>Activer le chat</button><button id="kiDisconnect">Déconnecter</button></div><p id="kiInfo" class="connection-info muted">Compte Kick prêt à être lié.</p>
+<div class="toolbar"><button class="primary" id="kiConnect">Connecter Kick</button><button id="kiSubscribe" disabled>Activer le chat</button><button id="kiDisconnect">Déconnecter</button></div><p id="kiInfo" class="connection-info muted">Compte Kick prêt à être lié.</p><p id="kiFeedInfo" class="connection-info muted">Diagnostic du flux en attente.</p>
 </article></section>
 <section class="panel" id="harvestPanel">
 <div class="row"><h2>Centre de récolte</h2><span id="harvestStatus" class="status wait">Automatisation désactivée</span></div>
@@ -844,10 +844,14 @@ ws.onerror=()=>status("#liveStatus","Erreur WebSocket","bad");ws.onclose=()=>{if
 let kickPollTimer=null,kickAfter=0,kickSeen=new Set();
 async function pollKick(){
  const worker=sessionStorage.getItem('smk_ki_worker');if(!worker||!session.kiToken)return;
- try{const r=await fetch(worker.replace(/\/$/,'')+'/kick/messages?after='+kickAfter);if(!r.ok)throw Error('Kick feed '+r.status);const d=await r.json();
+ try{const r=await fetch(worker.replace(/\/$/,'')+'/kick/messages?after='+kickAfter);if(!r.ok)throw Error('Worker HTTP '+r.status);const d=await r.json();
  for(const item of d.messages||[]){if(kickSeen.has(item.id))continue;kickSeen.add(item.id);kickAfter=Math.max(kickAfter,Number(item.receivedAt)||0);const x=item.payload||{};addMessage('Kick',x.sender?.username||'Utilisateur Kick',x.content||'',new Date(x.created_at||item.receivedAt||Date.now()));}
- while(kickSeen.size>1000)kickSeen.delete(kickSeen.values().next().value);if((d.messages||[]).length)status('#liveStatus','Twitch + Kick · flux reçu','ok');
- }catch(e){console.warn('Kick feed:',e);status('#liveStatus','Kick : attente du flux','wait')}
+ while(kickSeen.size>1000)kickSeen.delete(kickSeen.values().next().value);
+ const diag=d.diagnostics||{};const count=Number(diag.totalStored)||0;
+ const feedInfo=count?('✅ Passerelle accessible · '+count+' message(s) Kick stocké(s), dernier reçu '+new Date(diag.lastReceivedAt).toLocaleTimeString('fr-FR')):'⚠️ Passerelle accessible · aucun webhook Kick reçu pour le moment.';
+ if($('#kiFeedInfo'))$('#kiFeedInfo').textContent=feedInfo;
+ if((d.messages||[]).length)status('#liveStatus','Twitch + Kick · flux reçu','ok');
+ }catch(e){console.warn('Kick feed:',e);if($('#kiFeedInfo'))$('#kiFeedInfo').textContent='❌ Lecture du flux Kick impossible : '+e.message;status('#liveStatus','Kick : erreur de lecture','bad')}
 }
 function startKickPolling(){if(kickPollTimer)clearInterval(kickPollTimer);kickAfter=0;kickSeen.clear();pollKick();kickPollTimer=setInterval(pollKick,2000)}
 function stopKickPolling(){if(kickPollTimer){clearInterval(kickPollTimer);kickPollTimer=null}}
