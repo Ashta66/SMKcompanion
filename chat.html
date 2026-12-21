@@ -273,11 +273,20 @@ function inventorySave(){try{localStorage.setItem(inventoryKey,JSON.stringify(in
 function inventoryPlatformKey(platform){return String(platform||"").toLowerCase().includes("kick")?"kick":"twitch"}
 function inventoryParse(raw){
  const entries=[],seen=new Set();
+ const add=(name,amount)=>{name=String(name||"").trim().replace(/[•·:：]+$/,"");amount=String(amount||"").trim();const key=name.toLowerCase();if(name&&amount&&!seen.has(key)){seen.add(key);entries.push({name,amount})}};
  for(const line of raw.split(/\n+/).map(x=>x.trim()).filter(Boolean)){
+  for(const part of line.split(/\s*[·•]\s*/)){
+   let m=part.match(/(?:^|\s)([0-9][0-9 .,_]*)\s+(GameFlouz|objets?|bois|bambou|pierre|pommes?|charbon|plumes?|sel|ma[iï]s|fraises?|poisson grill[eé]|salade)(?=\s|$)/i);
+   if(m)add(m[2],m[1]);
+   const trukemons=part.match(/(?:🐾|Trukemons?\s*[:：])\s*(.+)$/i);
+   if(trukemons)add("Trukemons",trukemons[1].replace(/\s*[·•].*$/,""));
+   const objectList=part.match(/\b[0-9]+\s+objets?\s*\((.+)\)/i);
+   if(objectList)add("Détail des objets",objectList[1]);
+  }
   let m=line.match(/^(.{2,48}?)\s*[:：=–-]\s*([0-9][0-9 .,_]*)\s*(.*)$/);
   if(!m)m=line.match(/^(.{2,48}?)\s*[x×]\s*([0-9][0-9 .,_]*)$/);
   if(!m)m=line.match(/^([0-9][0-9 .,_]*)\s*[x×]?\s+(.{2,48})$/);
-  if(m){const name=(m[1].match(/^\d/) ? m[2] : m[1]).trim().replace(/[•·]+$/,"");const amount=(m[1].match(/^\d/) ? m[1] : m[2]).trim();const key=name.toLowerCase();if(name&&!seen.has(key)){seen.add(key);entries.push({name,amount})}}
+  if(m){const name=(m[1].match(/^\d/) ? m[2] : m[1]).trim();const amount=(m[1].match(/^\d/) ? m[1] : m[2]).trim();add(name,amount)}
  }
  return entries;
 }
@@ -301,7 +310,8 @@ function inventoryObserve(platform,user,text,time){
  const key=inventoryPlatformKey(platform),now=Date.now();
  const normalizeName=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
  const owner=key==="kick"?"ashta":"ashta66",sender=normalizeName(user),isOwner=sender===owner;
- const isKnownBot=/bruitdesbots?/.test(sender);
+ // Twitch inventory replies are emitted under the channel account; Kick uses the game bot account.
+ const isKnownBot=key==="twitch"?sender==="yotoycarred":sender==="lebruitdesbot"||sender==="lebruitdesbots";
  const mentionsOwner=normalizeName(text).includes(owner);
  const looksLikeInventory=/(inventaire|materiaux|gameflouz|trukemon|bois|bambou|pierre|charbon|plume|pomme|objet|ressource)/i.test(text)||/(?:^|\n)\s*(?:[0-9][0-9 .,_]*\s*[x×]?\s+.{2,}|.{2,}\s*[:：=–-]\s*[0-9])/m.test(text);
  for(const k of ["twitch","kick"]){
