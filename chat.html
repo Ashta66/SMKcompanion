@@ -111,6 +111,16 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 .dashboard-nav a:hover{background:#302b43}
 @media(max-width:850px){.dashboard{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.dashboard-nav{overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px}.dashboard-nav a{white-space:nowrap}}
+
+.event-filters{display:grid;grid-template-columns:minmax(0,1fr) 180px auto;gap:8px;margin-top:12px}
+.event-filters input,.event-filters select{min-width:0;width:100%;padding:8px 10px;background:#111218;color:var(--text);border:1px solid var(--line);border-radius:8px}
+.approval-card,.suggestion-card{display:none;margin:13px 0;padding:13px;border:1px solid #9a7040;border-radius:11px;background:linear-gradient(145deg,#38291d,#211c19)}
+.approval-card.visible,.suggestion-card.visible{display:block}
+.approval-card b,.suggestion-card b{color:#ffe0b0}.approval-card p,.suggestion-card p{font-size:13px;margin:5px 0 10px;color:#e8d5bc}
+.approval-actions,.suggestion-actions{display:flex;gap:8px;flex-wrap:wrap}
+.approval-actions button,.suggestion-actions button{font-size:12px}
+.suggestion-card{border-color:#514b72;background:#201e2b}.suggestion-card b{color:#d6ceff}.suggestion-card p{color:#d0ced6}
+@media(max-width:560px){.event-filters{grid-template-columns:1fr}}
 </style></head><body>
 <header class="site-header"><div class="header-inner"><div><div class="brand">SMK COMPANION <span>／ YOTOYCARRED</span></div><h1>Le salon de discussion</h1><p>Deux plateformes, un seul espace de suivi.</p></div><a class="back" href="./index.html">← Compagnon</a></div></header>
 <main>
@@ -130,7 +140,7 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
  <div class="row"><div><span class="platform-kicker">SURVEILLANCE TWITCH + KICK</span><h2 style="margin:3px 0">Centre de notifications</h2></div><span class="status ok" id="eventCount">0 événement</span></div>
  <p style="font-size:12px;margin:7px 0 10px">Alertes affichées et sonores uniquement dans cet onglet. L'historique est conservé dans ce navigateur.</p>
  <div class="event-toolbar"><button class="primary" id="eventSoundToggle">Activer le son</button><button id="eventClear">Effacer l'historique</button><span class="muted" id="eventSoundStatus" style="font-size:11px">Son désactivé</span></div>
- <div class="event-list" id="eventList"><div class="event-empty">Aucun événement important pour le moment.</div></div>
+ <div class="event-filters"><input id="eventSearch" type="search" placeholder="Rechercher dans l’historique…"><select id="eventPlatformFilter"><option value="all">Toutes les plateformes</option><option value="Twitch">Twitch</option><option value="Kick">Kick</option></select><button id="eventExport">Exporter CSV</button></div><div class="event-list" id="eventList"><div class="event-empty">Aucun événement important pour le moment.</div></div>
 </section>
 <div class="event-toast" id="eventToast" role="status" aria-live="polite"><b id="eventToastTitle">Événement détecté</b><p id="eventToastText"></p></div>
 <section class="grid connection-grid" id="connectionGrid">
@@ -177,10 +187,10 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
   <div class="barbe-title"><div class="barbe-emblem" aria-hidden="true">🏴‍☠️</div><div><span class="platform-kicker">ÉVÉNEMENT SPÉCIAL</span><h2 style="margin:2px 0 0">Défense contre Barbe Noire</h2></div></div>
   <span id="barbeStatus" class="status wait">Surveillance inactive</span>
  </div>
- <p>Deux automatismes indépendants : protège-toi personnellement ou défends les autres joueurs lorsque Barbe Noire les attaque.</p>
+ <p>Deux surveillances indépendantes : détecte une attaque contre toi ou contre un autre joueur et prépare une défense. Aucune commande ne part sans ta validation.</p>
  <div class="barbe-controls barbe-modes">
-  <label class="barbe-toggle"><input type="checkbox" id="barbeAutoSelf"> Défense automatique contre moi</label>
-  <label class="barbe-toggle"><input type="checkbox" id="barbeAutoGeneral"> Défense automatique générale (autres joueurs)</label>
+  <label class="barbe-toggle"><input type="checkbox" id="barbeAutoSelf"> Préparer une défense contre moi</label>
+  <label class="barbe-toggle"><input type="checkbox" id="barbeAutoGeneral"> Préparer une défense contre les autres joueurs</label>
  </div>
  <span class="barbe-status" id="barbeDetail">Les deux défenses automatiques sont désactivées. Le lancement manuel reste disponible.</span>
  <div class="barbe-sound-row">
@@ -188,6 +198,7 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
   <button id="barbeSoundToggle">Activer l'alerte sonore</button>
   <button class="sound-stop" id="barbeSoundStop" disabled>Couper le son</button>
  </div>
+ <div class="approval-card" id="barbeApproval" role="status" aria-live="polite"><b id="barbeApprovalTitle">Défense prête à être préparée</b><p id="barbeApprovalText"></p><div class="approval-actions"><button class="primary" id="barbeApprove">Confirmer et lancer la défense</button><button id="barbeDismiss">Ignorer cette proposition</button></div></div>
  <div class="barbe-actions">
   <button class="primary" id="barbeManualTwitch">Lancer les 3 actions sur Twitch</button>
   <button id="barbeManualKick">Lancer les 3 actions sur Kick</button>
@@ -209,7 +220,7 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
  <div class="consent" style="margin:13px 0">Sécurité : aucune séquence ne démarre seule. Chaque lancement demande confirmation. Garde cette page ouverte pendant l'exécution.</div>
  <div class="consent" style="margin:10px 0"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="sequenceWaitBot"> Attendre une réponse du bot après chaque commande (25 s maximum), puis me demander avant de continuer</label></div>
  <div class="toolbar"><button class="primary" id="sequenceStart">▶ Lancer la séquence</button><button id="sequencePause" disabled>⏸ Pause</button><button id="sequenceResume" disabled>▶ Reprendre</button><button id="sequenceContinue" disabled>Valider la réponse et continuer</button><button id="sequenceSkipWait" disabled>Continuer sans réponse</button><button id="sequenceStop" disabled>■ Arrêter</button></div>
- <p class="sequence-progress" id="sequenceProgress">Prêt. Enregistre tes étapes puis lance la séquence.</p>
+ <p class="sequence-progress" id="sequenceProgress">Prêt. Enregistre tes étapes puis lance la séquence.</p><div class="suggestion-card" id="sequenceSuggestion"><b id="sequenceSuggestionTitle">Préparation suggérée</b><p id="sequenceSuggestionText"></p><div class="suggestion-actions"><button class="primary" id="sequenceSuggestionAdd">Ajouter à la séquence</button><button id="sequenceSuggestionDismiss">Ignorer</button></div></div>
 </section>
 <section class="panel knowledge-panel" id="knowledgePanel">
  <div class="row"><div><span class="platform-kicker">BASE DE CONNAISSANCES ÉVOLUTIVE</span><h2 style="margin:3px 0">Encyclopédie du jeu</h2></div><span class="status ok" id="knowledgeCount">Commandes connues</span></div>
@@ -248,12 +259,20 @@ function renderDiscovery(){
 const eventStoreKey="smk_event_history_v1";
 const eventState={items:(()=>{try{const x=JSON.parse(localStorage.getItem(eventStoreKey)||"[]");return Array.isArray(x)?x.slice(0,100):[]}catch{return []}})(),sound:false,audio:null,toastTimer:null};
 function eventSave(){try{localStorage.setItem(eventStoreKey,JSON.stringify(eventState.items.slice(0,100)))}catch{}}
-function eventRender(){const list=$("#eventList");list.innerHTML="";$("#eventCount").textContent=eventState.items.length+" événement(s)";if(!eventState.items.length){list.innerHTML='<div class="event-empty">Aucun événement important pour le moment.</div>';return}for(const item of eventState.items){const row=document.createElement("article");row.className="event-item";const time=document.createElement("div");time.className="event-time";time.textContent=item.time;const body=document.createElement("div");const title=document.createElement("b");title.textContent=item.title+" · "+item.platform;const detail=document.createElement("p");detail.textContent=item.user+" : "+item.text;body.append(title,detail);row.append(time,body);list.append(row)}}
+function eventRender(){
+ const list=$("#eventList");list.innerHTML="";
+ const q=($("#eventSearch")?.value||"").trim().toLowerCase(),platform=$("#eventPlatformFilter")?.value||"all";
+ const filtered=eventState.items.filter(x=>(platform==="all"||x.platform===platform)&&(!q||[x.title,x.platform,x.user,x.text].join(" ").toLowerCase().includes(q)));
+ $("#eventCount").textContent=filtered.length+" / "+eventState.items.length+" événement(s)";
+ if(!filtered.length){list.innerHTML='<div class="event-empty">Aucun événement ne correspond à ces filtres.</div>';return}
+ for(const item of filtered){const row=document.createElement("article");row.className="event-item";const time=document.createElement("div");time.className="event-time";time.textContent=item.time;const body=document.createElement("div");const title=document.createElement("b");title.textContent=item.title+" · "+item.platform;const detail=document.createElement("p");detail.textContent=item.user+" : "+item.text;body.append(title,detail);row.append(time,body);list.append(row)}
+}
 function eventBeep(){if(!eventState.sound||!eventState.audio||eventState.audio.state!=="running")return;const ctx=eventState.audio,osc=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime;osc.type="sine";osc.frequency.setValueAtTime(880,now);osc.frequency.setValueAtTime(660,now+.13);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.09,now+.025);gain.gain.exponentialRampToValueAtTime(.0001,now+.3);osc.connect(gain);gain.connect(ctx.destination);osc.start(now);osc.stop(now+.32)}
 function eventNotify(title,platform,user,text){const item={id:Date.now()+"-"+Math.random().toString(36).slice(2,7),time:new Date().toLocaleString("fr-FR"),title,platform,user,text:text.slice(0,260)};eventState.items.unshift(item);eventState.items=eventState.items.slice(0,100);eventSave();eventRender();$("#eventToastTitle").textContent=title+" · "+platform;$("#eventToastText").textContent=user+" : "+text.slice(0,180);const toast=$("#eventToast");toast.classList.add("visible");if(eventState.toastTimer)clearTimeout(eventState.toastTimer);eventState.toastTimer=setTimeout(()=>toast.classList.remove("visible"),6500);eventBeep()}
 function eventClassify(text){const t=text.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();if(/barbe\\s*noire|barbenoire/.test(t)&&/(attaque|attaqu|apparait|surgit|debarque|fuit|repousse|vaincu)/.test(t))return "Barbe Noire";if(/boss|evenement rare|evenement special|attaque imminente|danger|alerte/.test(t))return "Événement important";if(/impossible|pas assez|manque|insuffisant|tu dois|il te faut|prerequis|erreur|echec|refuse/.test(t))return "Erreur / prérequis";if(/recette|pour fabriquer|ingredients?|il faut \\d+|necessite \\d+/.test(t))return "Recette / fabrication";if(/reussi|reçoit|recois|gagne|gagné|recompense|tu obtiens|tu as obtenu|capture|attrape|achete|vendu/.test(t))return "Résultat de commande";if(/commande .*permet|pour voir|pour obtenir|tapez|ecris|débloquer|debloquer/.test(t))return "Aide du jeu";return ""}
 $("#eventSoundToggle").onclick=async()=>{try{const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)throw Error("Audio non pris en charge par ce navigateur.");if(!eventState.audio)eventState.audio=new Ctx();if(eventState.audio.state==="suspended")await eventState.audio.resume();eventState.sound=!eventState.sound;$("#eventSoundToggle").textContent=eventState.sound?"Désactiver le son":"Activer le son";$("#eventSoundStatus").textContent=eventState.sound?"Son activé · alertes dans cet onglet":"Son désactivé";if(eventState.sound)eventBeep()}catch(e){$("#eventSoundStatus").textContent=e.message}};
 $("#eventClear").onclick=()=>{if(!eventState.items.length)return;if(!confirm("Effacer l'historique des événements enregistré dans ce navigateur ?"))return;eventState.items=[];eventSave();eventRender()};eventRender();
+$("#eventSearch").addEventListener("input",eventRender);$("#eventPlatformFilter").addEventListener("change",eventRender);$("#eventExport").onclick=()=>{const rows=[["date","categorie","plateforme","utilisateur","message"],...eventState.items.map(x=>[x.time,x.title,x.platform,x.user,x.text])];const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(";")).join("\r\n");const url=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="smk-evenements.csv";a.click();URL.revokeObjectURL(url)};
 
 function updateDashboard(){
  const tw=$("#twStatus")?.classList.contains("ok"),ki=$("#kiStatus")?.classList.contains("ok");
@@ -488,10 +507,24 @@ function sequenceAssessReply(text){
  if(/reussi|avec succes|tu gagnes|tu as gagne|tu recois|tu as recu|tu obtiens|tu as obtenu|capture reussie|a ete ajoute|achat confirme|vient d'etre vendu|a ete vendu/.test(t))return {status:"Succès probable",kind:"ok",advice:"Le message ressemble à une confirmation positive. Vérifie le résultat dans ton inventaire avant de continuer."};
  return {status:"Résultat incertain",kind:"info",advice:"Je ne peux pas conclure à une réussite ou à un échec avec certitude. Vérifie le message et ton état de jeu."};
 }
+
+function sequenceSuggestFromReply(text){
+ const t=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();let id="",command="",why="";
+ if(/canne a peche|canne de peche|canne.*manqu|pas de canne|sans canne/.test(t)){command="!fabriquer canne";why="Le bot mentionne une canne à pêche manquante. Recette connue : 3 bois et 2 bambous. Vérifie tes matériaux avant l’envoi."}
+ else if(/pas assez de bois|bois insuffisant|manque.*bois/.test(t)){id="cueillir";command="!cueillir";why="Le message indique un manque de bois. La cueillette est documentée ; vérifie ensuite ton inventaire."}
+ else if(/pas assez de pierre|pierre insuffisante|manque.*pierre/.test(t)){id="miner";command="!miner";why="Le message indique un manque de pierre. Le minage est documenté ; vérifie ensuite ton inventaire."}
+ else if(/pas assez de bambou|manque.*bambou/.test(t)){id="cueillir";command="!cueillir";why="Le message indique un manque de bambou. La cueillette peut en fournir ; vérifie ensuite ton inventaire."}
+ const panel=$("#sequenceSuggestion");if(!command){panel.classList.remove("visible");return}
+ panel.dataset.command=command;panel.dataset.id=id;$("#sequenceSuggestionTitle").textContent="Préparation suggérée · "+command;
+ $("#sequenceSuggestionText").textContent=why+" Proposition uniquement : aucune commande n’est envoyée.";panel.classList.add("visible");
+}
+$("#sequenceSuggestionAdd").onclick=()=>{const panel=$("#sequenceSuggestion"),id=panel.dataset.id;if(id&&harvestCommands[id]){sequenceProfiles[sequenceCurrent].steps.push({id,delay:0,unit:"min"});sequencePersist();sequenceStepsRender();sequenceUI();$("#sequenceProgress").textContent="Étape ajoutée à la séquence. Enregistre puis lance avec confirmation."}else{$("#customCommandInput").value=panel.dataset.command;$("#customCommandTarget").value=$("#sequenceTarget").value;$("#customCommandInput").focus();$("#sequenceProgress").textContent="Commande préparée dans le champ libre ; elle ne sera envoyée qu’après ton clic sur Envoyer."}panel.classList.remove("visible")};
+$("#sequenceSuggestionDismiss").onclick=()=>$("#sequenceSuggestion").classList.remove("visible");
+
 function sequenceHandleBotReply(platform,user,text){
  if(!sequenceRunning||!sequenceAwaitingBot)return;
  const target=$("#sequenceTarget").value;if(target!=="both"&&target!==platform)return;
- sequenceAwaitingBot=false;sequenceAwaitingApproval=true;sequencePaused=true;sequenceWaitReply=text.slice(0,240);sequenceAssessment=sequenceAssessReply(text);
+ sequenceAwaitingBot=false;sequenceAwaitingApproval=true;sequencePaused=true;sequenceWaitReply=text.slice(0,240);sequenceAssessment=sequenceAssessReply(text);sequenceSuggestFromReply(text);
  if(sequenceWaitTimer)clearTimeout(sequenceWaitTimer);sequenceWaitTimer=null;
  $("#sequenceProgress").textContent=sequenceAssessment.status+" · "+sequenceAssessment.advice+" Réponse ("+platform+") : « "+sequenceWaitReply+" »";
  sequenceUI();harvestLog("Réponse du bot reçue sur "+platform+" : "+text.slice(0,180));
@@ -504,7 +537,7 @@ async function sequenceRunStep(){
  $("#sequenceProgress").textContent="Envoi "+(sequenceIndex+1)+"/"+steps.length+" : "+command+"…";
  try{
   sequenceSending=true;sequenceUI();
-  if(sequenceProfiles[sequenceCurrent].waitBot){sequenceAwaitingBot=true;sequenceWaitTimer=setTimeout(()=>{sequenceAwaitingBot=false;sequenceAwaitingApproval=true;sequencePaused=true;sequenceAssessment={status:"Aucune réponse",kind:"warning",advice:"Aucune réponse du bot détectée dans le délai. Cela ne prouve ni la réussite ni l’échec de la commande."};sequenceWaitTimer=null;$("#sequenceProgress").textContent="Aucune réponse du bot après 25 secondes. Tu peux arrêter ou choisir de continuer malgré l'absence de réponse.";sequenceUI()},25000)}
+  if(sequenceProfiles[sequenceCurrent].waitBot){sequenceAwaitingBot=true;sequenceWaitTimer=setTimeout(()=>{sequenceAwaitingBot=false;sequenceAwaitingApproval=true;sequencePaused=true;sequenceAssessment={status:"Aucune réponse",kind:"warning",advice:"Aucune réponse du bot détectée dans le délai. Cela ne prouve ni la réussite ni l’échec de la commande."};$("#sequenceSuggestion").classList.remove("visible");sequenceWaitTimer=null;$("#sequenceProgress").textContent="Aucune réponse du bot après 25 secondes. Tu peux arrêter ou choisir de continuer malgré l'absence de réponse.";sequenceUI()},25000)}
   await sendHarvest(step.id,$("#sequenceTarget").value);sequenceSending=false;
   if(sequenceProfiles[sequenceCurrent].waitBot){sequenceUI();$("#sequenceProgress").textContent="Commande envoyée : "+command+". En attente d'une réponse du bot (25 s maximum)…";return}
   sequenceProceed();
@@ -568,7 +601,7 @@ window.addEventListener("beforeunload",()=>{for(const t of harvestTimers.values(
 
 /* Barbe Noire: detect attack announcements and defend with three paced actions */
 const barbeState={autoSelf:false,autoGeneral:false,running:false,lastTrigger:new Map(),events:new Set(),soundEnabled:false,alarmActive:false,alarmMuted:false,audioContext:null,alarmTimer:null};
-const barbeSequence=["!fouet barbe","!etoileninja barbe","!fouet barbe"];
+const barbeSequence=["!fouet barbe","!etoileninja barbe","!fouet barbe"];let barbePendingApproval=null;
 function barbeLog(message,kind=""){harvestLog("🏴‍☠️ Barbe Noire · "+message,kind)}
 function barbeEnsureAudio(){
  const AudioCtx=window.AudioContext||window.webkitAudioContext;
@@ -648,7 +681,7 @@ async function launchBarbeDefense(platform,reason="Lancement manuel"){
  finally{barbeState.running=false;$("#barbeManualTwitch").disabled=false;$("#barbeManualKick").disabled=false}
 }
 function detectBarbeNoire(platform,user,message){
- if(barbeIsAttackEnd(message)){barbeStopAlarm(false);barbeLog("Fin d'attaque détectée : alerte sonore arrêtée.","ok");return}
+ if(barbeIsAttackEnd(message)){barbeStopAlarm(false);barbeLog("Fin d'attaque détectée : alerte sonore arrêtée.","ok");$("#barbeApproval").classList.remove("visible");barbePendingApproval=null;return}
  if(!barbeIsAttackAnnouncement(message))return;
  const target=barbeTargetInfo(message,platform),isSelf=target==="toi";
  const key=platform+":"+message.toLowerCase().replace(/\s+/g," ").trim();
@@ -657,14 +690,14 @@ function detectBarbeNoire(platform,user,message){
  barbeLog("Attaque détectée sur "+platform+" : "+target+" (annonce de "+user+").");
  if(isSelf){barbeState.alarmMuted=false;barbeStartAlarm()}
  const enabled=isSelf?barbeState.autoSelf:barbeState.autoGeneral;
- if(!enabled){
-  $("#barbeDetail").textContent=isSelf?"Barbe Noire t'attaque sur "+platform+" : défense personnelle désactivée.":"Barbe Noire attaque un autre joueur sur "+platform+" : défense générale désactivée.";
-  return;
- }
+ if(!enabled){$("#barbeDetail").textContent=isSelf?"Barbe Noire t'attaque sur "+platform+" : surveillance détectée, préparation désactivée.":"Barbe Noire attaque un autre joueur sur "+platform+" : préparation désactivée.";return}
  const cooldownKey=platform+":"+(isSelf?"self":"general"),now=Date.now(),last=barbeState.lastTrigger.get(cooldownKey)||0;
- if(now-last<45000){barbeLog("Nouvelle annonce ignorée : délai de sécurité de 45 s.");return}
- barbeState.lastTrigger.set(cooldownKey,now);
- launchBarbeDefense(platform,"Détection automatique · "+(isSelf?"attaque contre toi":"attaque contre un autre joueur"));
+ if(now-last<45000){barbeLog("Nouvelle proposition ignorée : délai de sécurité de 45 s.");return}
+ barbeState.lastTrigger.set(cooldownKey,now);barbePendingApproval={platform,reason:"Détection · "+(isSelf?"attaque contre toi":"attaque contre un autre joueur"),at:now};
+ $("#barbeApprovalTitle").textContent="Barbe Noire détecté · action à confirmer";
+ $("#barbeApprovalText").textContent="Une défense en 3 commandes est prête pour "+(platform==="twitch"?"Twitch":"Kick")+". Rien ne sera envoyé avant ton clic sur « Confirmer et lancer la défense ».";
+ $("#barbeApproval").classList.add("visible");$("#barbeDetail").textContent="Situation détectée : proposition de défense en attente de ta validation.";
+ eventNotify("Barbe Noire · validation requise",platform==="twitch"?"Twitch":"Kick",user,message);
 }
 $("#barbeAutoSelf").addEventListener("change",e=>{
  barbeState.autoSelf=e.target.checked;
@@ -687,6 +720,8 @@ $("#barbeSoundToggle").onclick=async()=>{
  }catch(e){$("#barbeSoundStatus").textContent=e.message}
 };
 $("#barbeSoundStop").onclick=()=>barbeStopAlarm(true);
-$("#barbeManualTwitch").onclick=()=>launchBarbeDefense("twitch");
-$("#barbeManualKick").onclick=()=>launchBarbeDefense("kick");
+$("#barbeApprove").onclick=()=>{if(!barbePendingApproval)return;const p=barbePendingApproval;barbePendingApproval=null;$("#barbeApproval").classList.remove("visible");launchBarbeDefense(p.platform,p.reason)};
+$("#barbeDismiss").onclick=()=>{barbePendingApproval=null;$("#barbeApproval").classList.remove("visible");barbeLog("Proposition de défense ignorée.")};
+$("#barbeManualTwitch").onclick=()=>{if(confirm("Envoyer la séquence de défense en 3 commandes sur Twitch ?"))launchBarbeDefense("twitch","Lancement manuel confirmé")};
+$("#barbeManualKick").onclick=()=>{if(confirm("Envoyer la séquence de défense en 3 commandes sur Kick ?"))launchBarbeDefense("kick","Lancement manuel confirmé")};
 </script></body></html>
