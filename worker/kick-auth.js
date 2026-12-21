@@ -52,11 +52,19 @@ async function verifyKick(request, rawBody) {
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
-    const allowed = env.ALLOWED_ORIGIN || "https://ashta66.github.io";
+    // The GitHub Pages app is served from the origin (not the /SMKcompanion path).
+    // Keep that production origin allowed even if the configurable variable was
+    // accidentally saved with a path or trailing slash.
+    const allowedOrigins = new Set([
+      "https://ashta66.github.io",
+      env.ALLOWED_ORIGIN
+    ].filter(Boolean).map(value => String(value).replace(/\\/$/, "")));
+    const originAllowed = !origin || allowedOrigins.has(origin);
+    const corsOrigin = origin && originAllowed ? origin : "https://ashta66.github.io";
     const url = new URL(request.url);
-    const headers = cors(allowed);
+    const headers = cors(corsOrigin);
 
-    if (request.method === "GET" && url.pathname === "/health" && (!origin || origin === allowed)) {
+    if (request.method === "GET" && url.pathname === "/health" && originAllowed) {
       return json({
         ok: true, worker: "smk-kick-auth",
         configured: {
@@ -122,7 +130,7 @@ export default {
       return json({ ok: true });
     }
 
-    if (origin !== allowed) return new Response("Origin not allowed", { status: 403 });
+    if (!originAllowed) return new Response("Origin not allowed", { status: 403, headers });
     if (request.method === "OPTIONS") return new Response(null, { headers });
     // Private SMK Companion backup sync. Access is protected by a random client-held key.
     if (url.pathname === "/sync" && (request.method === "GET" || request.method === "POST")) {
