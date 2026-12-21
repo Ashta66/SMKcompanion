@@ -124,9 +124,11 @@ export default {
         payload: normalizedPayload
       };
       console.log(JSON.stringify({ event: "kick_chat_stored", id, sender: sender.username, at: new Date(item.receivedAt).toISOString() }));
-      const key = "msg:" + String(item.receivedAt).padStart(13, "0") + ":" + id;
+      if (!env.KICK_CHAT_DB) return json({ error: "Kick chat database is not configured" }, 503);
       await env.KICK_CHAT_KV.put("seen:" + id, "1", { expirationTtl: 600 });
-      await env.KICK_CHAT_KV.put(key, JSON.stringify(item), { expirationTtl: 3600 });
+      await env.KICK_CHAT_DB.prepare(
+        "INSERT OR IGNORE INTO kick_messages (id, received_at, item_json) VALUES (?, ?, ?)"
+      ).bind(id, item.receivedAt, JSON.stringify(item)).run();
       return json({ ok: true });
     }
 
@@ -163,57 +165,34 @@ export default {
     }
 
     if (request.method === "GET" && url.pathname === "/kick/messages") {
-      if (!env.KICK_CHAT_KV) return json({ error: "Chat storage is not configured" }, 503, headers);
-      const after = Number(url.searchParams.get("after") || 0);
-      let readStage = "list";
+      if (!env.KICK_CHAT_DB) return json({ error: "Chat database is not configured" }, 503, headers);
+      const after = Math.max(0, Number(url.searchParams.get("after") || 0));
       try {
-        // Enumerate the message-key index, then fetch only records newer than the
-        // browser cursor. Keep page traversal bounded and KV reads in small batches:
-        // a burst of 200 simultaneous reads can fail even when the binding is valid.
-        const keys = [];
-        let cursor = undefined;
-        do {
-          const page = await env.KICK_CHAT_KV.list({ prefix: "msg:", limit: 1000, ...(cursor ? { cursor } : {}) });
-          if (!page || !Array.isArray(page.keys)) throw new Error("KV list returned an unexpected response");
-          keys.push(...page.keys);
-          cursor = page.list_complete ? undefined : page.cursor;
-          if (cursor && keys.length >= 10000) break;
-        } while (cursor);
-        keys.sort((a,b) => a.name.localeCompare(b.name));
-        const latestKeyTimestamp = entry => Number(entry?.name?.slice(4, 17)) || 0;
-        // On first load, show only the latest 200 messages; afterwards, only new ones.
-        const pending = keys.filter(entry => latestKeyTimestamp(entry) > after).slice(-200);
-        const items = [];
-        readStage = "get";
-        for (let i = 0; i < pending.length; i += 20) {
-          const batch = pending.slice(i, i + 20);
-          const values = await Promise.all(batch.map(async entry => {
-            const value = await env.KICK_CHAT_KV.get(entry.name);
-            if (!value) return null;
-            try { return JSON.parse(value); }
-            catch { console.log(JSON.stringify({ event: "kick_message_corrupt_record", key: entry.name })); return null; }
-          }));
-          items.push(...values);
-        }
-        const validItems = items.filter(Boolean).sort((a,b) => a.receivedAt-b.receivedAt);
+        // D1 provides indexed, cursor-based reads without consuming KV list() quotas.
+        const result = await env.KICK_CHAT_DB.prepare(
+          "SELECT item_json FROM kick_messages WHERE received_at > ? ORDER BY received_at DESC LIMIT 200"
+        ).bind(after).all();
+        const rows = Array.isArray(result?.results) ? result.results : [];
+        const messages = rows.map(row => {
+          try { return JSON.parse(row.item_json); }
+          catch { return null; }
+        }).filter(Boolean).sort((a, b) => a.receivedAt - b.receivedAt);
         return json({
-          messages: validItems,
+          messages,
           diagnostics: {
-            storageConfigured: true,
-            totalStored: keys.length,
-            fetchedCount: validItems.length,
-            lastReceivedAt: keys.length ? latestKeyTimestamp(keys[keys.length-1]) : null,
-            listTruncated: Boolean(cursor),
+            storage: "D1",
+            fetchedCount: messages.length,
+            lastReceivedAt: messages.length ? messages[messages.length - 1].receivedAt : null,
             workerTime: Date.now(),
             origin: request.headers.get("Origin") || null
           }
         }, 200, headers);
       } catch (error) {
         const message = String(error?.message || error).slice(0, 240);
-        console.log(JSON.stringify({ event: "kick_messages_read_error", stage: readStage, message }));
+        console.log(JSON.stringify({ event: "kick_messages_read_error", stage: "d1_query", message }));
         return json({
-          error: "Unable to read Kick chat storage",
-          diagnostics: { storageConfigured: true, failedStage: readStage, reason: message, workerTime: Date.now() }
+          error: "Unable to read Kick chat database",
+          diagnostics: { storage: "D1", failedStage: "query", reason: message, workerTime: Date.now() }
         }, 500, headers);
       }
     }
