@@ -242,7 +242,7 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
  <p class="muted" style="font-size:12px">Les règles sont privées et enregistrées dans le stockage local de ce navigateur. Une même règle ne peut proposer une action qu'une fois par minute. La confirmation reste obligatoire à chaque déclenchement.</p>
 </section>
 
-<section class="panel inventory-panel" id="inventoryPanel"><div class="row"><div><span class="platform-kicker">SUIVI PERSONNEL</span><h2 style="margin:3px 0">Mes inventaires</h2></div><span class="status wait" id="inventoryStatus">En attente des commandes</span></div><p class="muted" style="font-size:12px">Les données Twitch et Kick sont séparées. Les commandes <code>!sac</code>, <code>!inventaire</code> et <code>!matériaux</code> (ou <code>!materiaux</code>) mettent à jour uniquement l’inventaire de leur plateforme.</p><div class="toolbar inventory-tabs" style="margin:12px 0"><button type="button" class="active" id="inventoryTabTwitch" aria-pressed="true">Twitch</button><button type="button" id="inventoryTabKick" aria-pressed="false">Kick</button></div><div class="inventory-summary" id="inventorySummary"><div class="event-empty">Aucun inventaire enregistré pour cette plateforme.</div></div><div class="inventory-history" id="inventoryHistory"><h3>Évolution depuis le relevé précédent</h3><div class="event-empty">Deux relevés sont nécessaires pour comparer les quantités.</div></div><div class="row" style="margin-top:12px"><small class="muted" id="inventoryMeta">Stockage privé dans ce navigateur</small><div class="toolbar" style="margin:0"><button id="inventoryExport">Exporter cet inventaire</button><button id="inventoryClear">Effacer cet inventaire</button></div></div><details style="margin-top:12px"><summary>Voir les réponses brutes du bot</summary><div id="inventoryRaw" class="inventory-raw"></div></details></section>
+<section class="panel inventory-panel" id="inventoryPanel"><div class="row"><div><span class="platform-kicker">SUIVI PERSONNEL</span><h2 style="margin:3px 0">Mes inventaires</h2></div><span class="status wait" id="inventoryStatus">En attente des commandes</span></div><p class="muted" style="font-size:12px">Les données Twitch (Ashta66) et Kick (Ashta) sont séparées. Seules les réponses du bot explicitement adressées au compte concerné sont conservées. Les commandes <code>!sac</code>, <code>!inventaire</code> et <code>!matériaux</code> (ou <code>!materiaux</code>) mettent à jour uniquement l’inventaire de leur plateforme.</p><div class="toolbar inventory-tabs" style="margin:12px 0"><button type="button" class="active" id="inventoryTabTwitch" aria-pressed="true">Twitch</button><button type="button" id="inventoryTabKick" aria-pressed="false">Kick · Ashta</button></div><div class="inventory-summary" id="inventorySummary"><div class="event-empty">Aucun inventaire enregistré pour cette plateforme.</div></div><div class="inventory-history" id="inventoryHistory"><h3>Évolution depuis le relevé précédent</h3><div class="event-empty">Deux relevés sont nécessaires pour comparer les quantités.</div></div><div class="row" style="margin-top:12px"><small class="muted" id="inventoryMeta">Stockage privé dans ce navigateur</small><div class="toolbar" style="margin:0"><button id="inventoryExport">Exporter cet inventaire</button><button id="inventoryClear">Effacer cet inventaire</button></div></div><details style="margin-top:12px"><summary>Voir les réponses brutes du bot</summary><div id="inventoryRaw" class="inventory-raw"></div></details></section>
 <section class="panel knowledge-panel" id="knowledgePanel">
  <div class="row"><div><span class="platform-kicker">BASE DE CONNAISSANCES ÉVOLUTIVE</span><h2 style="margin:3px 0">Encyclopédie du jeu</h2></div><span class="status ok" id="knowledgeCount">Commandes connues</span></div>
  <p>Les effets documentés sont séparés des simples mentions du bot. Les nouvelles commandes repérées dans les chats sont ajoutées comme « à vérifier ».</p>
@@ -298,27 +298,32 @@ function inventoryRender(){
  $("#inventoryMeta").textContent=platformName+" · "+(data.command||"!inventaire")+" · "+(data.at||"Date inconnue")+" · "+(data.raw||[]).length+" réponse(s)";
 }
 function inventoryObserve(platform,user,text,time){
- const key=inventoryPlatformKey(platform),now=Date.now(),sender=String(user||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+ const key=inventoryPlatformKey(platform),now=Date.now();
+ const normalizeName=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+ const owner=key==="kick"?"ashta":"ashta66",sender=normalizeName(user),isOwner=sender===owner;
  const isKnownBot=/bruitdesbots?/.test(sender);
+ const mentionsOwner=normalizeName(text).includes(owner);
  const looksLikeInventory=/(inventaire|materiaux|gameflouz|trukemon|bois|bambou|pierre|charbon|plume|pomme|objet|ressource)/i.test(text)||/(?:^|\n)\s*(?:[0-9][0-9 .,_]*\s*[x×]?\s+.{2,}|.{2,}\s*[:：=–-]\s*[0-9])/m.test(text);
  for(const k of ["twitch","kick"]){
-  if(inventoryState.active[k]&&now-inventoryState.active[k].startedAt>25000){
+  if(inventoryState.active[k]&&now-inventoryState.active[k].startedAt>45000){
    inventoryState.active[k]=null;
-   if(inventoryState.platform===k)$("#inventoryStatus").textContent="Aucune réponse détectée après 25 s";
+   if(inventoryState.platform===k)$("#inventoryStatus").textContent="Aucune réponse personnelle détectée après 45 s";
   }
  }
- const commandMatch=!isKnownBot&&text.match(/(?:^|\s)(!sac|!inventaire|!mat[eé]riaux)(?=\s|$)/i);
+ const commandMatch=isOwner&&text.match(/(?:^|\s)(!sac|!inventaire|!mat[eé]riaux)(?=\s|$)/i);
  if(commandMatch){
-  inventoryState.active[key]={platform:key,command:commandMatch[1].toLowerCase(),startedAt:now,raw:[],time:time.toLocaleString("fr-FR")};
-  if(inventoryState.platform===key)$("#inventoryStatus").textContent="Commande détectée · attente de la réponse du bot (25 s)…";
+  inventoryState.active[key]={platform:key,owner,command:commandMatch[1].toLowerCase(),startedAt:now,raw:[],time:time.toLocaleString("fr-FR")};
+  if(inventoryState.platform===key)$("#inventoryStatus").textContent="Ta commande est détectée · attente de la réponse destinée à "+(key==="kick"?"Ashta":"Ashta66")+"…";
   return;
  }
  const active=inventoryState.active[key];
- if(!active||now-active.startedAt>25000||!text.trim())return;
- if(!isKnownBot&&!looksLikeInventory)return;
- active.raw.push((isKnownBot?"["+user+"] ":"")+text.slice(0,1200));
+ if(!active||now-active.startedAt>45000||!text.trim())return;
+ // A reply is accepted only if it comes from the game bot AND explicitly names
+ // the account that requested the inventory. This prevents saving another player's bag.
+ if(!isKnownBot||!mentionsOwner||!looksLikeInventory)return;
+ active.raw.push(text.slice(0,1200));
  const raw=active.raw.join("\n"),previous=inventoryState.data[key];
- inventoryState.data[key]={platform:key==="kick"?"Kick":"Twitch",command:active.command,at:new Date().toLocaleString("fr-FR"),raw:active.raw.slice(),entries:inventoryParse(raw),history:Array.isArray(previous?.history)?previous.history:[]};
+ inventoryState.data[key]={platform:key==="kick"?"Kick":"Twitch",owner:key==="kick"?"Ashta":"Ashta66",command:active.command,at:new Date().toLocaleString("fr-FR"),raw:active.raw.slice(),entries:inventoryParse(raw),history:Array.isArray(previous?.history)?previous.history:[]};
  if(inventoryTimers[key])clearTimeout(inventoryTimers[key]);
  inventoryTimers[key]=setTimeout(()=>{
   const current=inventoryState.data[key];if(!current)return;
@@ -329,7 +334,7 @@ function inventoryObserve(platform,user,text,time){
   inventoryTimers[key]=null;
  },3000);
  inventorySave();
- if(inventoryState.platform===key){$("#inventoryStatus").textContent="Réponse reçue · inventaire mis à jour";inventoryRender()}
+ if(inventoryState.platform===key){$("#inventoryStatus").textContent="Inventaire personnel reçu pour "+(key==="kick"?"Ashta":"Ashta66");inventoryRender()}
 }
 $("#inventoryTabTwitch").onclick=()=>{inventoryState.platform="twitch";inventoryRender()};
 $("#inventoryTabKick").onclick=()=>{inventoryState.platform="kick";inventoryRender()};
