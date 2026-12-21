@@ -122,7 +122,7 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 .suggestion-card{border-color:#514b72;background:#201e2b}.suggestion-card b{color:#d6ceff}.suggestion-card p{color:#d0ced6}
 @media(max-width:560px){.event-filters{grid-template-columns:1fr}}
 
-.inventory-panel{border-color:#426b60;background:linear-gradient(145deg,#192822,#191a21 75%)}.inventory-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px}.inventory-stat{padding:10px 12px;border:1px solid #365c49;border-radius:9px;background:#14231d}.inventory-stat b{display:block;color:#a6e8c1;font-size:11px;text-transform:uppercase;letter-spacing:.04em}.inventory-stat span{display:block;font-size:19px;font-weight:750;margin-top:3px;overflow-wrap:anywhere}.inventory-raw{display:grid;gap:7px;margin-top:10px}.inventory-raw p{margin:0;padding:9px;background:#111218;border-radius:8px;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}.inventory-panel summary{cursor:pointer;color:#c9bdff;font-size:12px}
+.inventory-panel{border-color:#426b60;background:linear-gradient(145deg,#192822,#191a21 75%)}.inventory-tabs button.active{background:var(--accent);border-color:var(--accent);font-weight:750}.inventory-tabs button{min-width:110px}.inventory-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px}.inventory-stat{padding:10px 12px;border:1px solid #365c49;border-radius:9px;background:#14231d}.inventory-stat b{display:block;color:#a6e8c1;font-size:11px;text-transform:uppercase;letter-spacing:.04em}.inventory-stat span{display:block;font-size:19px;font-weight:750;margin-top:3px;overflow-wrap:anywhere}.inventory-raw{display:grid;gap:7px;margin-top:10px}.inventory-raw p{margin:0;padding:9px;background:#111218;border-radius:8px;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}.inventory-panel summary{cursor:pointer;color:#c9bdff;font-size:12px}
 </style></head><body>
 <header class="site-header"><div class="header-inner"><div><div class="brand">SMK COMPANION <span>／ YOTOYCARRED</span></div><h1>Le salon de discussion</h1><p>Deux plateformes, un seul espace de suivi.</p></div><a class="back" href="./index.html">← Compagnon</a></div></header>
 <main>
@@ -242,7 +242,7 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
  <p class="muted" style="font-size:12px">Les règles sont privées et enregistrées dans le stockage local de ce navigateur. Une même règle ne peut proposer une action qu'une fois par minute. La confirmation reste obligatoire à chaque déclenchement.</p>
 </section>
 
-<section class="panel inventory-panel" id="inventoryPanel"><div class="row"><div><span class="platform-kicker">SUIVI PERSONNEL</span><h2 style="margin:3px 0">Mon inventaire</h2></div><span class="status wait" id="inventoryStatus">En attente de !inventaire</span></div><p class="muted" style="font-size:12px">Quand tu tapes <code>!inventaire</code>, les réponses du bot sont mémorisées ici. Le contenu brut reste consultable si certains objets ne peuvent pas être interprétés automatiquement.</p><div class="inventory-summary" id="inventorySummary"><div class="event-empty">Aucun inventaire enregistré. Tape <code>!inventaire</code> dans Twitch ou Kick pendant que le flux est actif.</div></div><div class="row" style="margin-top:12px"><small class="muted" id="inventoryMeta">Stockage privé dans ce navigateur</small><div class="toolbar" style="margin:0"><button id="inventoryExport">Exporter JSON</button><button id="inventoryClear">Effacer</button></div></div><details style="margin-top:12px"><summary>Voir les réponses brutes du bot</summary><div id="inventoryRaw" class="inventory-raw"></div></details></section>
+<section class="panel inventory-panel" id="inventoryPanel"><div class="row"><div><span class="platform-kicker">SUIVI PERSONNEL</span><h2 style="margin:3px 0">Mes inventaires</h2></div><span class="status wait" id="inventoryStatus">En attente des commandes</span></div><p class="muted" style="font-size:12px">Les données Twitch et Kick sont séparées. Les commandes <code>!sac</code>, <code>!inventaire</code> et <code>!matériaux</code> (ou <code>!materiaux</code>) mettent à jour uniquement l’inventaire de leur plateforme.</p><div class="toolbar inventory-tabs" style="margin:12px 0"><button type="button" class="active" id="inventoryTabTwitch" aria-pressed="true">Twitch</button><button type="button" id="inventoryTabKick" aria-pressed="false">Kick</button></div><div class="inventory-summary" id="inventorySummary"><div class="event-empty">Aucun inventaire enregistré pour cette plateforme.</div></div><div class="row" style="margin-top:12px"><small class="muted" id="inventoryMeta">Stockage privé dans ce navigateur</small><div class="toolbar" style="margin:0"><button id="inventoryExport">Exporter cet inventaire</button><button id="inventoryClear">Effacer cet inventaire</button></div></div><details style="margin-top:12px"><summary>Voir les réponses brutes du bot</summary><div id="inventoryRaw" class="inventory-raw"></div></details></section>
 <section class="panel knowledge-panel" id="knowledgePanel">
  <div class="row"><div><span class="platform-kicker">BASE DE CONNAISSANCES ÉVOLUTIVE</span><h2 style="margin:3px 0">Encyclopédie du jeu</h2></div><span class="status ok" id="knowledgeCount">Commandes connues</span></div>
  <p>Les effets documentés sont séparés des simples mentions du bot. Les nouvelles commandes repérées dans les chats sont ajoutées comme « à vérifier ».</p>
@@ -265,48 +265,56 @@ let twBroadcasterId=null;
 function status(id,text,kind=""){const e=$(id);e.textContent=text;e.className="status "+kind}
 function addMessage(platform,user,text,time=new Date()){const feed=$("#feed");if(feed.querySelector(".empty"))feed.innerHTML="";const d=document.createElement("div");d.className="msg";const top=document.createElement("div");const b=document.createElement("b");b.textContent=user;const sm=document.createElement("small");sm.textContent=" · "+platform+" · "+time.toLocaleTimeString("fr-FR");top.append(b,sm);const body=document.createElement("div");body.textContent=text;d.append(top,body);feed.append(d);feed.scrollTop=feed.scrollHeight;inventoryObserve(platform,user,text,time);analyse(platform,user,text);detectBarbeNoire(platform,user,text)}
 
-const inventoryKey="smk_player_inventory_v1";
-const inventoryState={active:null,data:(()=>{try{return JSON.parse(localStorage.getItem(inventoryKey)||"null")}catch{return null}})()};
+const inventoryKey="smk_player_inventories_v2";
+const inventoryLegacyKey="smk_player_inventory_v1";
+const inventoryState={platform:"twitch",active:{twitch:null,kick:null},data:(()=>{try{const saved=JSON.parse(localStorage.getItem(inventoryKey)||"null");if(saved&&typeof saved==="object"&&!Array.isArray(saved))return {twitch:saved.twitch||null,kick:saved.kick||null};const legacy=JSON.parse(localStorage.getItem(inventoryLegacyKey)||"null");if(legacy){const key=String(legacy.platform||"").toLowerCase().includes("kick")?"kick":"twitch";return {twitch:key==="twitch"?legacy:null,kick:key==="kick"?legacy:null}}}catch{}return {twitch:null,kick:null}})()};
 function inventorySave(){try{localStorage.setItem(inventoryKey,JSON.stringify(inventoryState.data))}catch(e){$("#inventoryStatus").textContent="Stockage indisponible"}}
+function inventoryPlatformKey(platform){return String(platform||"").toLowerCase().includes("kick")?"kick":"twitch"}
 function inventoryParse(raw){
  const entries=[],seen=new Set();
  for(const line of raw.split(/\n+/).map(x=>x.trim()).filter(Boolean)){
   let m=line.match(/^(.{2,48}?)\s*[:：=–-]\s*([0-9][0-9 .,_]*)\s*(.*)$/);
   if(!m)m=line.match(/^(.{2,48}?)\s*[x×]\s*([0-9][0-9 .,_]*)$/);
   if(!m)m=line.match(/^([0-9][0-9 .,_]*)\s*[x×]?\s+(.{2,48})$/);
-  if(m){const name=(m[1].match(/^\d/) ? m[2] : m[1]).trim().replace(/[•·]+$/,"");const amount=(m[1].match(/^\d/) ? m[1] : m[2]).trim();const key=name.toLowerCase();if(name&& !seen.has(key)){seen.add(key);entries.push({name,amount})}}
+  if(m){const name=(m[1].match(/^\d/) ? m[2] : m[1]).trim().replace(/[•·]+$/,"");const amount=(m[1].match(/^\d/) ? m[1] : m[2]).trim();const key=name.toLowerCase();if(name&&!seen.has(key)){seen.add(key);entries.push({name,amount})}}
  }
  return entries;
 }
 function inventoryRender(){
- const box=$("#inventorySummary"),rawBox=$("#inventoryRaw"),data=inventoryState.data;
+ const box=$("#inventorySummary"),rawBox=$("#inventoryRaw"),data=inventoryState.data[inventoryState.platform],platformName=inventoryState.platform==="kick"?"Kick":"Twitch";
  box.innerHTML="";rawBox.innerHTML="";
- if(!data){box.innerHTML='<div class="event-empty">Aucun inventaire enregistré. Tape <code>!inventaire</code> dans le chat.</div>';$("#inventoryStatus").textContent=inventoryState.active?"Capture en cours…":"En attente de !inventaire";$("#inventoryMeta").textContent="Stockage privé dans ce navigateur";return}
+ $("#inventoryTabTwitch").classList.toggle("active",inventoryState.platform==="twitch");$("#inventoryTabKick").classList.toggle("active",inventoryState.platform==="kick");
+ $("#inventoryTabTwitch").setAttribute("aria-pressed",String(inventoryState.platform==="twitch"));$("#inventoryTabKick").setAttribute("aria-pressed",String(inventoryState.platform==="kick"));
+ const active=inventoryState.active[inventoryState.platform];
+ if(!data){box.innerHTML='<div class="event-empty">Aucun inventaire enregistré pour '+platformName+'. Tape <code>!sac</code>, <code>!inventaire</code> ou <code>!matériaux</code> dans ce chat.</div>';$("#inventoryStatus").textContent=active?"Réponse du bot attendue…":"En attente sur "+platformName;$("#inventoryMeta").textContent="Données locales · Twitch et Kick séparés";return}
  const entries=data.entries||[];
  if(entries.length){for(const entry of entries){const card=document.createElement("div");card.className="inventory-stat";const name=document.createElement("b");name.textContent=entry.name;const amount=document.createElement("span");amount.textContent=entry.amount;card.append(name,amount);box.append(card)}}
  else{const p=document.createElement("div");p.className="event-empty";p.textContent="Réponse enregistrée. Les quantités n'ont pas pu être structurées automatiquement ; consulte les messages bruts ci-dessous.";box.append(p)}
  for(const line of data.raw||[]){const p=document.createElement("p");p.textContent=line;rawBox.append(p)}
- $("#inventoryStatus").textContent=inventoryState.active?"Capture en cours…":"Dernier inventaire mémorisé";
- $("#inventoryMeta").textContent=(data.platform||"Plateforme inconnue")+" · "+(data.at||"Date inconnue")+" · "+(data.raw||[]).length+" réponse(s) conservée(s)";
+ $("#inventoryStatus").textContent=active?"Capture en cours…":platformName+" mémorisé";
+ $("#inventoryMeta").textContent=platformName+" · "+(data.command||"!inventaire")+" · "+(data.at||"Date inconnue")+" · "+(data.raw||[]).length+" réponse(s)";
 }
 function inventoryObserve(platform,user,text,time){
- const isBot=/lebruitdesbot/i.test(user),now=Date.now();
- if(inventoryState.active&&now-inventoryState.active.startedAt>25000){inventoryState.active=null;inventoryRender()}
- if(!isBot && /(?:^|\s)!inventaire(?:\s|$)/i.test(text)){
-  inventoryState.active={platform,startedAt:now,raw:[],time:time.toLocaleString("fr-FR")};
-  $("#inventoryStatus").textContent="En attente de la réponse du bot…";
+ const key=inventoryPlatformKey(platform),isBot=/lebruitdesbot/i.test(user),now=Date.now();
+ for(const k of ["twitch","kick"])if(inventoryState.active[k]&&now-inventoryState.active[k].startedAt>25000)inventoryState.active[k]=null;
+ const commandMatch=!isBot&&text.match(/(?:^|\s)(!sac|!inventaire|!mat[eé]riaux)(?=\s|$)/i);
+ if(commandMatch){
+  inventoryState.active[key]={platform:key,command:commandMatch[1].toLowerCase(),startedAt:now,raw:[],time:time.toLocaleString("fr-FR")};
+  if(inventoryState.platform===key)$("#inventoryStatus").textContent="Réponse "+inventoryState.active[key].command+" attendue…";
   return;
  }
- const active=inventoryState.active;
- if(!isBot||!active||active.platform!==platform)return;
- if(!text.trim())return;
+ const active=inventoryState.active[key];
+ if(!isBot||!active||now-active.startedAt>25000||!text.trim())return;
  active.raw.push(text.slice(0,1200));
  const raw=active.raw.join("\n");
- inventoryState.data={platform,at:new Date().toLocaleString("fr-FR"),raw:active.raw.slice(),entries:inventoryParse(raw)};
- inventorySave();inventoryRender();
+ inventoryState.data[key]={platform:key==="kick"?"Kick":"Twitch",command:active.command,at:new Date().toLocaleString("fr-FR"),raw:active.raw.slice(),entries:inventoryParse(raw)};
+ inventorySave();if(inventoryState.platform===key)inventoryRender();
 }
-$("#inventoryExport").onclick=()=>{if(!inventoryState.data){alert("Aucun inventaire à exporter.");return}const blob=new Blob([JSON.stringify(inventoryState.data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="smk-inventaire.json";a.click();URL.revokeObjectURL(url)};
-$("#inventoryClear").onclick=()=>{if(!inventoryState.data&&!inventoryState.active)return;if(!confirm("Effacer l’inventaire mémorisé dans ce navigateur ?"))return;inventoryState.data=null;inventoryState.active=null;inventorySave();inventoryRender()};
+$("#inventoryTabTwitch").onclick=()=>{inventoryState.platform="twitch";inventoryRender()};
+$("#inventoryTabKick").onclick=()=>{inventoryState.platform="kick";inventoryRender()};
+$("#inventoryExport").onclick=()=>{const data=inventoryState.data[inventoryState.platform];if(!data){alert("Aucun inventaire à exporter pour cette plateforme.");return}const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="smk-inventaire-"+inventoryState.platform+".json";a.click();URL.revokeObjectURL(url)};
+$("#inventoryClear").onclick=()=>{if(!inventoryState.data[inventoryState.platform]&&!inventoryState.active[inventoryState.platform])return;if(!confirm("Effacer uniquement l’inventaire "+(inventoryState.platform==="kick"?"Kick":"Twitch")+" ?"))return;inventoryState.data[inventoryState.platform]=null;inventoryState.active[inventoryState.platform]=null;inventorySave();inventoryRender()};
+inventorySave();
 inventoryRender();
 
 const discoveryKey="smk_command_discovery_v1";
