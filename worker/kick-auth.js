@@ -109,9 +109,14 @@ export default {
       let input;
       try { input = JSON.parse(raw); } catch { return json({ error: "Invalid JSON backup." }, 400, headers); }
       const backup = input?.backup;
-      if (!backup || backup.format !== "SMKcompanion-backup-v1" || !backup.data || typeof backup.data !== "object" || Array.isArray(backup.data)) {
-        return json({ error: "Invalid SMK Companion backup format." }, 400, headers);
+      if (!backup || backup.format !== "SMKcompanion-encrypted-v1" ||
+          !Number.isFinite(Number(backup.updatedAt)) ||
+          typeof backup.iv !== "string" || !/^[a-f0-9]{24}$/i.test(backup.iv) ||
+          typeof backup.ciphertext !== "string" || backup.ciphertext.length < 24 ||
+          backup.ciphertext.length > 7 * 1024 * 1024) {
+        return json({ error: "Invalid encrypted SMK Companion backup format." }, 400, headers);
       }
+      // The Worker stores ciphertext only. The sync code never leaves the browser.
       await env.KICK_CHAT_KV.put(key, JSON.stringify(backup));
       return json({ ok: true, updatedAt: backup.updatedAt }, 200, headers);
     }
