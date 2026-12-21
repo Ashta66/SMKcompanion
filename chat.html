@@ -226,7 +226,7 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
  <div class="row"><div><span class="platform-kicker">BASE DE CONNAISSANCES ÉVOLUTIVE</span><h2 style="margin:3px 0">Encyclopédie du jeu</h2></div><span class="status ok" id="knowledgeCount">Commandes connues</span></div>
  <p>Les effets documentés sont séparés des simples mentions du bot. Les nouvelles commandes repérées dans les chats sont ajoutées comme « à vérifier ».</p>
  <div class="knowledge-tools"><input id="knowledgeSearch" type="search" placeholder="Rechercher une commande, un objet ou un effet…"><select id="knowledgeCategory"><option value="all">Toutes les catégories</option><option value="Récolte">Récolte</option><option value="Inventaire & économie">Inventaire & économie</option><option value="Construction">Construction</option><option value="Fabrication">Fabrication</option><option value="Combat & événements">Combat & événements</option><option value="Trukemons">Trukemons</option><option value="Social & divers">Social & divers</option><option value="À vérifier">À vérifier</option></select></div>
- <div class="knowledge-list" id="knowledgeList"></div>
+ <div class="toolbar" style="margin:10px 0"><button id="knowledgeExport">Exporter l’encyclopédie privée</button><button id="knowledgeImport">Importer une sauvegarde</button><input id="knowledgeImportFile" type="file" accept="application/json,.json" hidden></div><div class="knowledge-list" id="knowledgeList"></div>
  <p class="muted" style="font-size:11px;margin:12px 0 0">Les réponses du bot sont rapprochées des commandes récentes. Les résultats, erreurs, prérequis et recettes restent des indices à confirmer. Tout est conservé dans ce navigateur ; aucune commande inconnue n'est ajoutée aux boutons ou envoyée automatiquement.</p>
 </section>
 <section class="panel"><h2>Analyse automatique</h2><p id="analysis">Les messages seront classés ici : commandes, réponses du jeu, indices possibles et conversations ordinaires. Les déductions resteront des hypothèses tant qu'elles ne seront pas vérifiées.</p><div id="signals"></div></section>
@@ -396,6 +396,36 @@ function knowledgeRender(){
   list.append(card)}
 }
 $("#knowledgeSearch").addEventListener("input",knowledgeRender);$("#knowledgeCategory").addEventListener("change",knowledgeRender);knowledgeSave();knowledgeRender();
+
+$("#knowledgeExport").onclick=()=>{
+ const payload={format:"smk-game-knowledge",version:1,exportedAt:new Date().toISOString(),commands:knowledgeData};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="smk-encyclopedie-privee.json";a.click();URL.revokeObjectURL(url);
+};
+$("#knowledgeImport").onclick=()=>$("#knowledgeImportFile").click();
+$("#knowledgeImportFile").addEventListener("change",async e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ try{
+  const payload=JSON.parse(await file.text()),incoming=payload?.format==="smk-game-knowledge"?payload.commands:payload;
+  if(!incoming||typeof incoming!=="object"||Array.isArray(incoming))throw Error("Format de sauvegarde non reconnu.");
+  const entries=Object.entries(incoming);if(!entries.length||entries.length>1000)throw Error("La sauvegarde doit contenir entre 1 et 1 000 commandes.");
+  if(!entries.every(([cmd,item])=>/^![a-zà-ÿ0-9_ ]{1,60}$/i.test(cmd)&&item&&typeof item==="object"))throw Error("La sauvegarde contient une entrée invalide.");
+  if(!confirm("Importer "+entries.length+" entrée(s) ? Les observations seront fusionnées ; une commande non confirmée ne deviendra pas confirmée automatiquement."))return;
+  for(const [cmd,item] of entries){
+   const current=knowledgeData[cmd]||{};
+   const merged={...item,...current,cmd};
+   if(current.status==="confirmed")merged.status="confirmed";
+   else if(item.status==="confirmed")merged.status="confirmed";
+   else merged.status=current.status||item.status||"unknown";
+   merged.observations=[...(current.observations||[]),...(item.observations||[])].slice(-10);
+   knowledgeData[cmd]=merged;
+  }
+  knowledgeSave();knowledgeRender();updateDashboard();
+  alert("Import terminé : "+entries.length+" commande(s) fusionnée(s) dans cette encyclopédie privée.");
+ }catch(err){alert("Import impossible : "+err.message)}
+ finally{e.target.value=""}
+});
+
 
 renderDiscovery();
 async function sha(s){return enc(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))}
