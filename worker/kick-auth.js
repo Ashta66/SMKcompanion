@@ -58,7 +58,7 @@ export default {
     const allowedOrigins = new Set([
       "https://ashta66.github.io",
       env.ALLOWED_ORIGIN
-    ].filter(Boolean).map(value => String(value).replace(/\\/$/, "")));
+    ].filter(Boolean).map(value => { const text = String(value); return text.endsWith("/") ? text.slice(0, -1) : text; }));
     const originAllowed = !origin || allowedOrigins.has(origin);
     const corsOrigin = origin && originAllowed ? origin : "https://ashta66.github.io";
     const url = new URL(request.url);
