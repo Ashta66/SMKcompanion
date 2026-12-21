@@ -415,6 +415,7 @@ const sequenceDefault={name:"Ma première séquence",steps:[{id:"buisson",delay:
 let sequenceProfiles=(()=>{try{const v=JSON.parse(localStorage.getItem(sequenceStoreKey)||"null");return Array.isArray(v)&&v.length?v:[sequenceDefault]}catch{return [sequenceDefault]}})();
 let sequenceCurrent=0,sequenceTimer=null,sequenceTicker=null,sequenceIndex=0,sequenceRemaining=0,sequenceDue=0,sequenceRunning=false,sequencePaused=false,sequenceSending=false;
 let sequenceWaitTimer=null,sequenceAwaitingBot=false,sequenceAwaitingApproval=false,sequenceWaitReply="";
+let sequenceAssessment=null;
 function sequencePersist(){localStorage.setItem(sequenceStoreKey,JSON.stringify(sequenceProfiles))}
 function sequenceProfileRender(){const el=$("#sequenceProfile");el.innerHTML="";sequenceProfiles.forEach((p,i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=p.name;el.append(o)});el.value=String(sequenceCurrent)}
 function sequenceStepsRender(){
@@ -430,7 +431,7 @@ function sequenceStepsRender(){
 }
 function sequenceUI(){sequenceProfileRender();sequenceStepsRender();$("#sequenceRepeat").value=sequenceProfiles[sequenceCurrent].repeat?"loop":"once";$("#sequenceRepeat").disabled=sequenceRunning;$("#sequenceWaitBot").disabled=sequenceRunning;$("#sequenceWaitBot").checked=!!sequenceProfiles[sequenceCurrent].waitBot;$("#sequencePause").disabled=!sequenceRunning||sequencePaused||sequenceSending||sequenceAwaitingBot||sequenceAwaitingApproval;$("#sequenceResume").disabled=!sequenceRunning||!sequencePaused||sequenceAwaitingApproval;$("#sequenceContinue").disabled=!sequenceAwaitingApproval;$("#sequenceSkipWait").disabled=!sequenceAwaitingApproval;$("#sequenceStop").disabled=!sequenceRunning;$("#sequenceStart").disabled=sequenceRunning||!sequenceProfiles[sequenceCurrent].steps.length;$("#sequenceStatus").textContent=sequenceRunning?(sequenceAwaitingBot?"Attente du bot":sequenceAwaitingApproval?"Validation requise":sequencePaused?"En pause":"En cours"):"À l'arrêt";$("#sequenceStatus").className="status "+(sequenceRunning?"ok":"wait")}
 function sequenceClearClocks(){if(sequenceTimer)clearTimeout(sequenceTimer);if(sequenceTicker)clearInterval(sequenceTicker);sequenceTimer=null;sequenceTicker=null}
-function sequenceClearWait(){if(sequenceWaitTimer)clearTimeout(sequenceWaitTimer);sequenceWaitTimer=null;sequenceAwaitingBot=false;sequenceAwaitingApproval=false;sequenceWaitReply=""}
+function sequenceClearWait(){if(sequenceWaitTimer)clearTimeout(sequenceWaitTimer);sequenceWaitTimer=null;sequenceAwaitingBot=false;sequenceAwaitingApproval=false;sequenceWaitReply="";sequenceAssessment=null}
 function sequenceStop(reason="Séquence arrêtée."){sequenceClearClocks();sequenceClearWait();sequenceRunning=false;sequencePaused=false;sequenceRemaining=0;sequenceUI();$("#sequenceProgress").textContent=reason;harvestLog(reason)}
 function sequenceTick(){const left=Math.max(0,sequenceDue-Date.now());$("#sequenceProgress").textContent="Étape "+(sequenceIndex+1)+"/"+sequenceProfiles[sequenceCurrent].steps.length+" · prochaine commande dans "+Math.ceil(left/1000)+" s."}
 function sequenceProceed(){
@@ -444,12 +445,20 @@ function sequenceProceed(){
  if(delay<=0){sequenceUI();sequenceRunStep();return}
  sequenceDue=Date.now()+delay;sequenceTick();sequenceTicker=setInterval(sequenceTick,1000);sequenceTimer=setTimeout(()=>{sequenceClearClocks();sequenceRunStep()},delay);sequenceUI();
 }
+function sequenceAssessReply(text){
+ const t=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ if(/pas assez|manque(nt)?|insuffisant|il te faut|tu dois|necessite|prerequis|besoin de|impossible sans/.test(t))return {status:"Prérequis manquant",kind:"warning",advice:"Le bot signale probablement une condition ou une ressource manquante. Vérifie ton inventaire et les conditions avant de réessayer."};
+ if(/erreur|echec|echoue|refuse|refusee|invalide|introuvable|indisponible|ne peux pas|ne peut pas|n'est pas possible/.test(t))return {status:"Échec ou refus",kind:"bad",advice:"La commande semble avoir été refusée. Lis le message complet avant de modifier la séquence."};
+ if(/recette|ingredients?|pour fabriquer|fabrication|il faut \d+|necessite \d+/.test(t))return {status:"Information / recette",kind:"info",advice:"Le bot donne des informations de fabrication ; cela ne confirme pas que l'objet a été fabriqué."};
+ if(/reussi|avec succes|tu gagnes|tu as gagne|tu recois|tu as recu|tu obtiens|tu as obtenu|capture reussie|a ete ajoute|achat confirme|vient d'etre vendu|a ete vendu/.test(t))return {status:"Succès probable",kind:"ok",advice:"Le message ressemble à une confirmation positive. Vérifie le résultat dans ton inventaire avant de continuer."};
+ return {status:"Résultat incertain",kind:"info",advice:"Je ne peux pas conclure à une réussite ou à un échec avec certitude. Vérifie le message et ton état de jeu."};
+}
 function sequenceHandleBotReply(platform,user,text){
  if(!sequenceRunning||!sequenceAwaitingBot)return;
  const target=$("#sequenceTarget").value;if(target!=="both"&&target!==platform)return;
- sequenceAwaitingBot=false;sequenceAwaitingApproval=true;sequencePaused=true;sequenceWaitReply=text.slice(0,240);
+ sequenceAwaitingBot=false;sequenceAwaitingApproval=true;sequencePaused=true;sequenceWaitReply=text.slice(0,240);sequenceAssessment=sequenceAssessReply(text);
  if(sequenceWaitTimer)clearTimeout(sequenceWaitTimer);sequenceWaitTimer=null;
- $("#sequenceProgress").textContent="Réponse du bot reçue sur "+platform+" : « "+sequenceWaitReply+" » · Vérifie le résultat puis valide la suite.";
+ $("#sequenceProgress").textContent=sequenceAssessment.status+" · "+sequenceAssessment.advice+" Réponse ("+platform+") : « "+sequenceWaitReply+" »";
  sequenceUI();harvestLog("Réponse du bot reçue sur "+platform+" : "+text.slice(0,180));
 }
 async function sequenceRunStep(){
@@ -460,7 +469,7 @@ async function sequenceRunStep(){
  $("#sequenceProgress").textContent="Envoi "+(sequenceIndex+1)+"/"+steps.length+" : "+command+"…";
  try{
   sequenceSending=true;sequenceUI();
-  if(sequenceProfiles[sequenceCurrent].waitBot){sequenceAwaitingBot=true;sequenceWaitTimer=setTimeout(()=>{sequenceAwaitingBot=false;sequenceAwaitingApproval=true;sequencePaused=true;sequenceWaitTimer=null;$("#sequenceProgress").textContent="Aucune réponse du bot après 25 secondes. Tu peux arrêter ou choisir de continuer malgré l'absence de réponse.";sequenceUI()},25000)}
+  if(sequenceProfiles[sequenceCurrent].waitBot){sequenceAwaitingBot=true;sequenceWaitTimer=setTimeout(()=>{sequenceAwaitingBot=false;sequenceAwaitingApproval=true;sequencePaused=true;sequenceAssessment={status:"Aucune réponse",kind:"warning",advice:"Aucune réponse du bot détectée dans le délai. Cela ne prouve ni la réussite ni l’échec de la commande."};sequenceWaitTimer=null;$("#sequenceProgress").textContent="Aucune réponse du bot après 25 secondes. Tu peux arrêter ou choisir de continuer malgré l'absence de réponse.";sequenceUI()},25000)}
   await sendHarvest(step.id,$("#sequenceTarget").value);sequenceSending=false;
   if(sequenceProfiles[sequenceCurrent].waitBot){sequenceUI();$("#sequenceProgress").textContent="Commande envoyée : "+command+". En attente d'une réponse du bot (25 s maximum)…";return}
   sequenceProceed();
