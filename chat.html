@@ -152,6 +152,32 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
  <div class="event-toolbar"><button class="primary" id="eventSoundToggle">Activer le son</button><button id="eventClear">Effacer l'historique</button><span class="muted" id="eventSoundStatus" style="font-size:11px">Son désactivé</span></div>
  <div class="event-filters"><input id="eventSearch" type="search" placeholder="Rechercher dans l’historique…"><select id="eventPlatformFilter"><option value="all">Toutes les plateformes</option><option value="Twitch">Twitch</option><option value="Kick">Kick</option></select><button id="eventExport">Exporter CSV</button></div><div class="event-list" id="eventList"><div class="event-empty">Aucun événement important pour le moment.</div></div>
 </section>
+<section class="panel barbe-panel" id="barbePanel">
+ <div class="row">
+  <div class="barbe-title"><div class="barbe-emblem" aria-hidden="true">🏴‍☠️</div><div><span class="platform-kicker">ÉVÉNEMENT SPÉCIAL</span><h2 style="margin:2px 0 0">Défense contre Barbe Noire</h2></div></div>
+  <span id="barbeStatus" class="status wait">Surveillance inactive</span>
+ </div>
+ <p>Deux surveillances indépendantes : détecte une attaque contre toi ou contre un autre joueur et prépare une défense. Aucune commande ne part sans ta validation.</p>
+ <div class="barbe-controls barbe-modes">
+  <label class="barbe-toggle"><input type="checkbox" id="barbeAutoSelf"> Préparer une défense contre moi</label>
+  <label class="barbe-toggle"><input type="checkbox" id="barbeAutoGeneral"> Préparer une défense contre les autres joueurs</label>
+ </div>
+ <span class="barbe-status" id="barbeDetail">Les deux défenses automatiques sont désactivées. Le lancement manuel reste disponible.</span>
+ <div class="barbe-sound-row">
+  <span class="barbe-sound-status" id="barbeSoundStatus">Alerte sonore désactivée</span>
+  <button id="barbeSoundToggle">Activer l'alerte sonore</button>
+  <button class="sound-stop" id="barbeSoundStop" disabled>Couper le son</button>
+ </div>
+ <div class="approval-card" id="barbeApproval" role="status" aria-live="polite"><b id="barbeApprovalTitle">Défense prête à être préparée</b><p id="barbeApprovalText"></p><div class="approval-actions"><button class="primary" id="barbeApprove">Confirmer et lancer la défense</button><button id="barbeDismiss">Ignorer cette proposition</button></div></div>
+ <div class="barbe-actions">
+  <button class="primary" id="barbeManualTwitch">Lancer les 3 actions sur Twitch</button>
+  <button id="barbeManualKick">Lancer les 3 actions sur Kick</button>
+ </div>
+ <p class="muted" style="font-size:12px;margin-bottom:0">Séquence : <code>!fouet barbe</code>, <code>!etoileninja barbe</code>, <code>!fouet barbe</code>. Les actions s'enchaînent avec environ 1,2 seconde d'intervalle. L'automatisme reste désactivé par défaut.</p>
+</section>
+\n
+</div>
+</div>
 <section class="grid connection-grid" id="connectionGrid">
 <article class="panel connection-card twitch-card"><div class="row"><h2><span class="platform-dot twitch-dot"></span>Twitch</h2><span id="twStatus" class="status">Non connecté</span></div>
 <div class="connection-fields"><div><label for="twClient">Client ID</label><input id="twClient" placeholder="Client ID Twitch"></div><div><label for="twChannel">Chaîne</label><input id="twChannel" value="yotoycarred"></div></div>
@@ -190,32 +216,6 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 <h3 style="margin:18px 0 8px">Journal des actions</h3><div class="harvest-log" id="harvestLog"><p class="muted">Aucune commande envoyée.</p></div>
 <p class="muted" style="font-size:12px">Les commandes sont envoyées sous ton compte connecté, pas sous celui du diffuseur. Pour l'automatisation, garde cette page ouverte.</p>
 </section>
-
-<section class="panel barbe-panel" id="barbePanel">
- <div class="row">
-  <div class="barbe-title"><div class="barbe-emblem" aria-hidden="true">🏴‍☠️</div><div><span class="platform-kicker">ÉVÉNEMENT SPÉCIAL</span><h2 style="margin:2px 0 0">Défense contre Barbe Noire</h2></div></div>
-  <span id="barbeStatus" class="status wait">Surveillance inactive</span>
- </div>
- <p>Deux surveillances indépendantes : détecte une attaque contre toi ou contre un autre joueur et prépare une défense. Aucune commande ne part sans ta validation.</p>
- <div class="barbe-controls barbe-modes">
-  <label class="barbe-toggle"><input type="checkbox" id="barbeAutoSelf"> Préparer une défense contre moi</label>
-  <label class="barbe-toggle"><input type="checkbox" id="barbeAutoGeneral"> Préparer une défense contre les autres joueurs</label>
- </div>
- <span class="barbe-status" id="barbeDetail">Les deux défenses automatiques sont désactivées. Le lancement manuel reste disponible.</span>
- <div class="barbe-sound-row">
-  <span class="barbe-sound-status" id="barbeSoundStatus">Alerte sonore désactivée</span>
-  <button id="barbeSoundToggle">Activer l'alerte sonore</button>
-  <button class="sound-stop" id="barbeSoundStop" disabled>Couper le son</button>
- </div>
- <div class="approval-card" id="barbeApproval" role="status" aria-live="polite"><b id="barbeApprovalTitle">Défense prête à être préparée</b><p id="barbeApprovalText"></p><div class="approval-actions"><button class="primary" id="barbeApprove">Confirmer et lancer la défense</button><button id="barbeDismiss">Ignorer cette proposition</button></div></div>
- <div class="barbe-actions">
-  <button class="primary" id="barbeManualTwitch">Lancer les 3 actions sur Twitch</button>
-  <button id="barbeManualKick">Lancer les 3 actions sur Kick</button>
- </div>
- <p class="muted" style="font-size:12px;margin-bottom:0">Séquence : <code>!fouet barbe</code>, <code>!etoileninja barbe</code>, <code>!fouet barbe</code>. Les actions s'enchaînent avec environ 1,2 seconde d'intervalle. L'automatisme reste désactivé par défaut.</p>
-</section>
-\n
-</div>
 
 <section class="panel sequence-panel" id="sequencePanel">
  <div class="row"><div><span class="platform-kicker">AUTOMATISATION PERSONNALISÉE</span><h2 style="margin:3px 0">Séquences d'actions</h2></div><span class="status wait" id="sequenceStatus">À l'arrêt</span></div>
