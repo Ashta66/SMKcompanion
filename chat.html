@@ -855,7 +855,7 @@ async function pollKick(){
  const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),10000);
  let r;try{r=await fetch(endpoint,{method:'GET',mode:'cors',cache:'no-store',signal:controller.signal})}finally{clearTimeout(timeout)}
  const d=await r.json().catch(()=>({}));
- if(!r.ok)throw Error('Worker HTTP '+r.status+(d.error?': '+d.error:''));
+ if(!r.ok){const diag=d.diagnostics||{};const detail=[diag.failedStage?'étape '+diag.failedStage:'',diag.reason||''].filter(Boolean).join(' · ');throw Error('Worker HTTP '+r.status+(d.error?': '+d.error:'')+(detail?' · '+detail:''));}
  for(const item of d.messages||[]){if(kickSeen.has(item.id))continue;kickSeen.add(item.id);kickAfter=Math.max(kickAfter,Number(item.receivedAt)||0);const x=item.payload||{};addMessage('Kick',x.sender?.username||'Utilisateur Kick',x.content||'',new Date(x.created_at||item.receivedAt||Date.now()));}
  while(kickSeen.size>1000)kickSeen.delete(kickSeen.values().next().value);
  const diag=d.diagnostics||{};const count=Number(diag.totalStored)||0;
