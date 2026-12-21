@@ -470,7 +470,7 @@ function backupSnapshot(){const data=backupCollect();let previous=null;try{previ
 function backupDownload(){const snapshot=backupSnapshot(),blob=new Blob([JSON.stringify(snapshot,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="SMKcompanion-sauvegarde-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);$("#backupStatus").textContent="Sauvegarde téléchargée"}
 function backupRestore(snapshot){if(!snapshot||snapshot.format!=="SMKcompanion-backup-v1"||!snapshot.data||typeof snapshot.data!=="object"||Array.isArray(snapshot.data))throw Error("Fichier de sauvegarde SMKcompanion invalide.");for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&key.startsWith("smk_")&&key!==backupAutoKey&&key!==backupSyncKey)localStorage.removeItem(key)}for(const [key,value] of Object.entries(snapshot.data)){if(key.startsWith("smk_")&&typeof value==="string"&&key!==backupAutoKey&&key!==backupSyncKey)localStorage.setItem(key,value)}localStorage.setItem(backupAutoKey,JSON.stringify({format:"SMKcompanion-backup-v1",updatedAt:Number(snapshot.updatedAt)||Date.now(),data:backupCollect()}))}
 function backupSetSyncCode(value){const code=String(value||"").trim();if(!/^[a-f0-9]{64}$/i.test(code))throw Error("Le code doit contenir 64 caractères hexadécimaux.");localStorage.setItem(backupSyncKey,code.toLowerCase());$("#backupSyncCode").value=code.toLowerCase()}
-async function backupSync(){
+async function backupSync(forcePull=false){
  let key=localStorage.getItem(backupSyncKey)||$("#backupSyncCode").value.trim();
  if(!key){key=rand(32);localStorage.setItem(backupSyncKey,key);$("#backupSyncCode").value=key;$("#backupSyncInfo").textContent="Code créé. Copie-le sur tes autres appareils pour les relier."}else backupSetSyncCode(key);
  $("#backupSyncNow").disabled=true;$("#backupLinkDevice").disabled=true;$("#backupStatus").textContent="Synchronisation…";
@@ -479,7 +479,7 @@ async function backupSync(){
   const response=await fetch(backupWorker+"/sync",{method:"GET",headers:{Authorization:"Bearer "+key}});
   if(!response.ok)throw Error("Lecture cloud impossible (HTTP "+response.status+").");
   const remote=await response.json();
-  if(remote.backup&&Number(remote.backup.updatedAt)>Number(local.updatedAt)){backupRestore(remote.backup);$("#backupStatus").textContent="Données cloud restaurées";$("#backupSyncInfo").textContent="La sauvegarde distante était plus récente. Rechargement…";setTimeout(()=>location.reload(),500);return}
+  if(remote.backup&&(forcePull||Number(remote.backup.updatedAt)>Number(local.updatedAt))){backupRestore(remote.backup);$("#backupStatus").textContent="Données cloud restaurées";$("#backupSyncInfo").textContent="La sauvegarde distante était plus récente. Rechargement…";setTimeout(()=>location.reload(),500);return}
   if(!remote.backup||Number(local.updatedAt)>Number(remote.backup.updatedAt)){const put=await fetch(backupWorker+"/sync",{method:"POST",headers,body:JSON.stringify({backup:local})});if(!put.ok)throw Error("Écriture cloud impossible (HTTP "+put.status+").");$("#backupStatus").textContent="☁️ Synchronisé";$("#backupSyncInfo").textContent="Dernière synchronisation : "+new Date().toLocaleString("fr-FR")}
   else{$("#backupStatus").textContent="✓ Déjà synchronisé";$("#backupSyncInfo").textContent="Les deux appareils possèdent la même version."}
  }catch(e){$("#backupStatus").textContent="Synchronisation impossible";$("#backupSyncInfo").textContent=e.message}
@@ -489,7 +489,7 @@ $("#backupDownload").onclick=backupDownload;$("#backupImportButton").onclick=()=
 $("#backupImportFile").onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{const parsed=JSON.parse(await file.text());if(!confirm("Restaurer cette sauvegarde ? Les données SMKcompanion actuelles seront remplacées sur cet appareil."))return;backupRestore(parsed);$("#backupStatus").textContent="Sauvegarde restaurée";location.reload()}catch(err){alert("Restauration impossible : "+err.message)}finally{e.target.value=""}};
 $("#backupGenerateCode").onclick=()=>{const code=rand(32);backupSetSyncCode(code);$("#backupSyncInfo").textContent="Code privé créé. Copie-le sur ton autre appareil, puis utilise « Relier cet appareil »."};
 $("#backupCopyCode").onclick=async()=>{const code=$("#backupSyncCode").value.trim();if(!code){alert("Crée ou colle d’abord un code.");return}try{await navigator.clipboard.writeText(code);$("#backupSyncInfo").textContent="Code copié. Colle-le sur l’autre appareil."}catch{$("#backupSyncCode").select();$("#backupSyncInfo").textContent="Sélectionne le code puis copie-le manuellement."}};
-$("#backupLinkDevice").onclick=()=>{try{backupSetSyncCode($("#backupSyncCode").value);backupSync()}catch(e){alert(e.message)}};
+$("#backupLinkDevice").onclick=()=>{try{backupSetSyncCode($("#backupSyncCode").value);backupSync(true)}catch(e){alert(e.message)}};
 $("#backupSyncNow").onclick=backupSync;backupSnapshot();setInterval(backupSnapshot,30000);window.addEventListener("beforeunload",backupSnapshot);
 const eventStoreKey="smk_event_history_v1";
 const eventState={items:(()=>{try{const x=JSON.parse(localStorage.getItem(eventStoreKey)||"[]");return Array.isArray(x)?x.slice(0,100):[]}catch{return []}})(),sound:false,audio:null,toastTimer:null};
