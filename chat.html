@@ -423,29 +423,29 @@ function knowledgeSave(){try{localStorage.setItem(knowledgeKey,JSON.stringify(kn
 const knowledgePending=[];
 const knowledgeReviewKey="smk_game_knowledge_review_v1";
 function knowledgeQueuePlayerCommands(platform,text){
- const matches=[...text.matchAll(/!([a-zà-ÿ0-9_]+)(?:\\s+([a-zà-ÿ0-9_]+))?/gi)];
+ const matches=[...text.matchAll(/!([a-zà-ÿ0-9_]+)(?:\s+([a-zà-ÿ0-9_]+))?/gi)];
  const now=Date.now(),seenCommands=new Set();
  for(const m of matches){
-  const cmd="!"+m[1].toLowerCase()+(m[2]&&!/^\\d+$/.test(m[2])?" "+m[2].toLowerCase():"");
+  const cmd="!"+m[1].toLowerCase()+(m[2]&&!/^\d+$/.test(m[2])?" "+m[2].toLowerCase():"");
   if(seenCommands.has(cmd))continue;seenCommands.add(cmd);
   knowledgePending.push({id:now+"-"+Math.random().toString(36).slice(2,7),cmd,platform,at:now,source:text.slice(0,180)});
  }
  while(knowledgePending.length>50)knowledgePending.shift();
 }
 function knowledgeReplyType(text){
- const t=text.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
- if(/recette|pour fabriquer|fabrication|il faut.*\\d|necessite.*\\d|ingredients?/.test(t))return "Recette / ingrédients";
+ const t=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ if(/recette|pour fabriquer|fabrication|il faut.*\d|necessite.*\d|ingredients?/.test(t))return "Recette / ingrédients";
  if(/impossible|pas assez|manque|insuffisant|tu dois|il te faut|necessite|prerequis|deja /.test(t))return "Condition / prérequis";
  if(/erreur|echec|echoue|ne peux pas|ne peut pas|invalide|introuvable|indisponible/.test(t))return "Erreur / refus";
  if(/reussi|gagne|recois|recu|recoit|achete|vendu|attrape|capture|recompense|cadeau|voici|tu obtiens|tu as obtenu/.test(t))return "Résultat";
  if(/pour .*tape|commande .*permet|permet de|sert a|affiche|consulter|pour voir|pour obtenir|debloquer/.test(t))return "Aide / fonctionnement";
  return "";
 }
-function knowledgeNormalize(text){return text.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/\\s+/g," ").trim()}
+function knowledgeNormalize(text){return text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim()}
 function knowledgeRecipeSignature(text){
  const t=knowledgeNormalize(text);
  if(!/recette|pour fabriquer|fabrication|ingredient|il faut/.test(t))return "";
- const parts=[...t.matchAll(/(\\d+)\\s+([a-z]+(?:\\s+[a-z]+)?)/g)].map(m=>m[1]+" "+m[2]).sort();
+ const parts=[...t.matchAll(/(\d+)\s+([a-z]+(?:\s+[a-z]+)?)/g)].map(m=>m[1]+" "+m[2]).sort();
  return parts.length?parts.join("|"):"";
 }
 function knowledgeAddObservation(cmd,platform,text,type,source="association automatique"){
