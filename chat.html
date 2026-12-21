@@ -299,7 +299,7 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 <script>
 const $=s=>document.querySelector(s), enc=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const rand=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return Array.from(a,x=>x.toString(16).padStart(2,"0")).join("")};
-const session={twToken:sessionStorage.getItem("smk_tw_token"),twUser:null,ws:null,kiToken:sessionStorage.getItem("smk_ki_token")};
+const session={twToken:sessionStorage.getItem("smk_tw_token"),twUser:null,ws:null,kiToken:sessionStorage.getItem("smk_ki_token"),kiRefreshToken:sessionStorage.getItem("smk_ki_refresh_token")};
 let seen=new Set();
 let twBroadcasterId=null;
 function status(id,text,kind=""){const e=$(id);e.textContent=text;e.className="status "+kind}
@@ -934,9 +934,9 @@ async function activateKickChat(showAlert=false){
   return false;
  }finally{$("#kiSubscribe").disabled=!session.kiToken}
 }
-async function kickCallback(){const u=new URL(location.href),code=u.searchParams.get("code"),state=u.searchParams.get("state");if(!code)return;const saved=JSON.parse(sessionStorage.getItem("smk_ki_oauth")||"null");history.replaceState({},"",location.pathname);if(!saved||state!==saved.state)throw Error("État OAuth Kick invalide. Relance la connexion depuis cette page.");let r;try{r=await fetch((saved.worker||"https://smk-kick-auth.ashta66.workers.dev").replace(/\/$/,"")+"/kick/token",{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8","Accept":"application/json"},body:JSON.stringify({code,client_id:saved.client,redirect_uri:saved.redirect,code_verifier:saved.verifier})})}catch(e){throw Error("Connexion au Worker Cloudflare impossible. Vérifie que l’URL du Worker est https://smk-kick-auth.ashta66.workers.dev puis réessaie. Détail : "+(e.message||e))}const d=await r.json();if(!r.ok)throw Error(d.error||"Échange OAuth Kick impossible.");session.kiToken=d.access_token;sessionStorage.setItem("smk_ki_token",d.access_token);sessionStorage.setItem("smk_ki_worker",saved.worker);sessionStorage.removeItem("smk_ki_oauth");status("#kiStatus","Compte Kick lié","ok");$("#kiSubscribe").disabled=false;await activateKickChat(false)}
+async function kickCallback(){const u=new URL(location.href),code=u.searchParams.get("code"),state=u.searchParams.get("state");if(!code)return;const saved=JSON.parse(sessionStorage.getItem("smk_ki_oauth")||"null");history.replaceState({},"",location.pathname);if(!saved||state!==saved.state)throw Error("État OAuth Kick invalide. Relance la connexion depuis cette page.");let r;try{r=await fetch((saved.worker||"https://smk-kick-auth.ashta66.workers.dev").replace(/\/$/,"")+"/kick/token",{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8","Accept":"application/json"},body:JSON.stringify({code,client_id:saved.client,redirect_uri:saved.redirect,code_verifier:saved.verifier})})}catch(e){throw Error("Connexion au Worker Cloudflare impossible. Vérifie que l’URL du Worker est https://smk-kick-auth.ashta66.workers.dev puis réessaie. Détail : "+(e.message||e))}const d=await r.json();if(!r.ok)throw Error(d.error||"Échange OAuth Kick impossible.");session.kiToken=d.access_token;sessionStorage.setItem("smk_ki_token",d.access_token);if(d.refresh_token){session.kiRefreshToken=d.refresh_token;sessionStorage.setItem("smk_ki_refresh_token",d.refresh_token)}sessionStorage.setItem("smk_ki_worker",saved.worker);sessionStorage.removeItem("smk_ki_oauth");status("#kiStatus","Compte Kick lié","ok");$("#kiSubscribe").disabled=false;await activateKickChat(false)}
 $("#kiSubscribe").onclick=()=>activateKickChat(true);
-$("#kiDisconnect").onclick=()=>{sessionStorage.removeItem("smk_ki_token");sessionStorage.removeItem("smk_ki_worker");sessionStorage.removeItem("smk_ki_broadcaster_id");session.kiToken=null;stopKickPolling();$("#kiSubscribe").disabled=true;status("#kiStatus","Non connecté");$("#kiInfo").textContent="Compte déconnecté de cette session."};
+$("#kiDisconnect").onclick=()=>{sessionStorage.removeItem("smk_ki_token");sessionStorage.removeItem("smk_ki_refresh_token");session.kiRefreshToken=null;sessionStorage.removeItem("smk_ki_worker");sessionStorage.removeItem("smk_ki_broadcaster_id");session.kiToken=null;stopKickPolling();$("#kiSubscribe").disabled=true;status("#kiStatus","Non connecté");$("#kiInfo").textContent="Compte déconnecté de cette session."};
 (async()=>{try{if(session.twToken)await validateTwitch();await twitchCallback();await kickCallback();if(session.kiToken){status("#kiStatus","Compte lié (session)","ok");$("#kiSubscribe").disabled=false;await activateKickChat(false)}}catch(e){console.error(e);alert(e.message)}})();
 
 const harvestCommands={buisson:"!buisson",cueillir:"!cueillir",recolter:"!recolter",pecher:"!pecher",traire:"!traire",miner:"!miner",dodo:"!dodo",danse:"!danse",jesus:"!jesus"};
@@ -965,7 +965,21 @@ async function sendChatCommand(command,target){
   if(!session.kiToken)throw Error("Kick doit être connecté avec l'autorisation chat:write.");
   const broadcasterId=sessionStorage.getItem("smk_ki_broadcaster_id");if(!broadcasterId)throw Error("Identifiant de la chaîne Kick manquant : réactive la réception du chat.");
   const worker=sessionStorage.getItem("smk_ki_worker");if(!worker)throw Error("Passerelle Kick indisponible.");
-  const r=await fetch(worker.replace(new RegExp("/$"),"")+"/kick/send",{method:"POST",headers:{Authorization:"Bearer "+session.kiToken,"Content-Type":"application/json"},body:JSON.stringify({broadcaster_user_id:Number(broadcasterId),content:command})});
+  const endpoint=worker.replace(new RegExp("/$"),"");
+  const payload=JSON.stringify({broadcaster_user_id:Number(broadcasterId),content:command});
+  let r=await fetch(endpoint+"/kick/send",{method:"POST",headers:{Authorization:"Bearer "+session.kiToken,"Content-Type":"application/json"},body:payload});
+  if(r.status===401&&session.kiRefreshToken){
+   const renewed=await fetch(endpoint+"/kick/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refresh_token:session.kiRefreshToken})});
+   const tokenData=await renewed.json().catch(()=>({}));
+   if(renewed.ok&&tokenData.access_token){
+    session.kiToken=tokenData.access_token;sessionStorage.setItem("smk_ki_token",tokenData.access_token);
+    if(tokenData.refresh_token){session.kiRefreshToken=tokenData.refresh_token;sessionStorage.setItem("smk_ki_refresh_token",tokenData.refresh_token)}
+    r=await fetch(endpoint+"/kick/send",{method:"POST",headers:{Authorization:"Bearer "+session.kiToken,"Content-Type":"application/json"},body:payload});
+   }else{
+    session.kiRefreshToken=null;sessionStorage.removeItem("smk_ki_refresh_token");
+    throw Error("Kick : session expirée. Reconnecte ton compte Kick pour renouveler l’autorisation.");
+   }
+  }
   const d=await r.json().catch(()=>({}));if(!r.ok||d.is_sent===false)throw Error("Kick : "+(d.error||d.message||d.details?.message||"envoi refusé (vérifie chat:write et les autorisations du Worker)."));inventoryStartCapture("kick",command);return "Kick";
  }
  throw Error("Plateforme inconnue.");
