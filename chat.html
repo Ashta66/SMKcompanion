@@ -122,7 +122,7 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 .suggestion-card{border-color:#514b72;background:#201e2b}.suggestion-card b{color:#d6ceff}.suggestion-card p{color:#d0ced6}
 @media(max-width:560px){.event-filters{grid-template-columns:1fr}}
 
-.inventory-panel{border-color:#426b60;background:linear-gradient(145deg,#192822,#191a21 75%)}.inventory-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px}.inventory-stat{padding:10px 12px;border:1px solid #365c49;border-radius:9px;background:#14231d}.inventory-stat b{display:block;color:#a6e8c1;font-size:11px;text-transform:uppercase;letter-spacing:.04em}.inventory-stat span{display:block;font-size:19px;font-weight:750;margin-top:3px;overflow-wrap:anywhere}.inventory-raw{display:grid;gap:7px;margin-top:10px}.inventory-raw p{margin:0;padding:9px;background:#111218;border-radius:8px;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}.inventory-panel summary{cursor:pointer;color:#c9bdff;font-size:12px}
+.inventory-panel{border-color:#426b60;background:linear-gradient(145deg,#192822,#191a21 75%)}.inventory-tabs button.active{background:var(--accent);border-color:var(--accent);font-weight:750}.inventory-tabs button{min-width:110px}.inventory-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px}.inventory-stat{padding:10px 12px;border:1px solid #365c49;border-radius:9px;background:#14231d}.inventory-stat b{display:block;color:#a6e8c1;font-size:11px;text-transform:uppercase;letter-spacing:.04em}.inventory-stat span{display:block;font-size:19px;font-weight:750;margin-top:3px;overflow-wrap:anywhere}.inventory-raw{display:grid;gap:7px;margin-top:10px}.inventory-raw p{margin:0;padding:9px;background:#111218;border-radius:8px;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}.inventory-panel summary{cursor:pointer;color:#c9bdff;font-size:12px}
 </style></head><body>
 <header class="site-header"><div class="header-inner"><div><div class="brand">SMK COMPANION <span>／ YOTOYCARRED</span></div><h1>Le salon de discussion</h1><p>Deux plateformes, un seul espace de suivi.</p></div><a class="back" href="./index.html">← Compagnon</a></div></header>
 <main>
@@ -314,6 +314,7 @@ $("#inventoryTabTwitch").onclick=()=>{inventoryState.platform="twitch";inventory
 $("#inventoryTabKick").onclick=()=>{inventoryState.platform="kick";inventoryRender()};
 $("#inventoryExport").onclick=()=>{const data=inventoryState.data[inventoryState.platform];if(!data){alert("Aucun inventaire à exporter pour cette plateforme.");return}const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="smk-inventaire-"+inventoryState.platform+".json";a.click();URL.revokeObjectURL(url)};
 $("#inventoryClear").onclick=()=>{if(!inventoryState.data[inventoryState.platform]&&!inventoryState.active[inventoryState.platform])return;if(!confirm("Effacer uniquement l’inventaire "+(inventoryState.platform==="kick"?"Kick":"Twitch")+" ?"))return;inventoryState.data[inventoryState.platform]=null;inventoryState.active[inventoryState.platform]=null;inventorySave();inventoryRender()};
+inventorySave();
 inventoryRender();
 
 const discoveryKey="smk_command_discovery_v1";
