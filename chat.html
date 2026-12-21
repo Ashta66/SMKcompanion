@@ -470,7 +470,9 @@ function backupSnapshot(){const data=backupCollect();let previous=null;try{previ
 function backupDownload(){const snapshot=backupSnapshot(),blob=new Blob([JSON.stringify(snapshot,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="SMKcompanion-sauvegarde-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);$("#backupStatus").textContent="Sauvegarde téléchargée"}
 function backupRestore(snapshot){if(!snapshot||snapshot.format!=="SMKcompanion-backup-v1"||!snapshot.data||typeof snapshot.data!=="object"||Array.isArray(snapshot.data))throw Error("Fichier de sauvegarde SMKcompanion invalide.");for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&key.startsWith("smk_")&&key!==backupAutoKey&&key!==backupSyncKey)localStorage.removeItem(key)}for(const [key,value] of Object.entries(snapshot.data)){if(key.startsWith("smk_")&&typeof value==="string"&&key!==backupAutoKey&&key!==backupSyncKey)localStorage.setItem(key,value)}localStorage.setItem(backupAutoKey,JSON.stringify({format:"SMKcompanion-backup-v1",updatedAt:Number(snapshot.updatedAt)||Date.now(),data:backupCollect()}))}
 function backupSetSyncCode(value){const code=String(value||"").trim();if(!/^[a-f0-9]{64}$/i.test(code))throw Error("Le code doit contenir 64 caractères hexadécimaux.");localStorage.setItem(backupSyncKey,code.toLowerCase());$("#backupSyncCode").value=code.toLowerCase()}
-async function backupCryptoKey(code){const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(code));return crypto.subtle.importKey("raw",digest,{name:"AES-GCM"},false,["encrypt","decrypt"])}
+async function backupKeyMaterial(code){const base=await crypto.subtle.importKey("raw",backupUnhex(code),"HKDF",false,["deriveKey","deriveBits"]),salt=new TextEncoder().encode("SMKcompanion-private-sync-v1"),aes=await crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt,info:new TextEncoder().encode("backup-encryption")},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]),authBits=await crypto.subtle.deriveBits({name:"HKDF",hash:"SHA-256",salt,info:new TextEncoder().encode("backup-authentication")},base,256);return {aes,auth:backupHex(new Uint8Array(authBits))}}
+async function backupCryptoKey(code){return (await backupKeyMaterial(code)).aes}
+async function backupAuthToken(code){return (await backupKeyMaterial(code)).auth}
 function backupHex(bytes){return Array.from(bytes,x=>x.toString(16).padStart(2,"0")).join("")}
 function backupUnhex(hex){return new Uint8Array(hex.match(/.{2}/g).map(x=>parseInt(x,16)))}
 function backupBase64(bytes){let binary="";for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary)}
@@ -481,8 +483,8 @@ async function backupSync(forcePull=false){
  if(!key){key=rand(32);localStorage.setItem(backupSyncKey,key);$("#backupSyncCode").value=key;$("#backupSyncInfo").textContent="Code créé. Copie-le sur tes autres appareils pour les relier."}else backupSetSyncCode(key);
  $("#backupSyncNow").disabled=true;$("#backupLinkDevice").disabled=true;$("#backupStatus").textContent="Synchronisation…";
  try{
-  const local=backupSnapshot(),headers={Authorization:"Bearer "+key,"Content-Type":"application/json"};
-  const response=await fetch(backupWorker+"/sync",{method:"GET",headers:{Authorization:"Bearer "+key}});
+  const local=backupSnapshot(),auth=await backupAuthToken(key),headers={Authorization:"Bearer "+auth,"Content-Type":"application/json"};
+  const response=await fetch(backupWorker+"/sync",{method:"GET",headers:{Authorization:"Bearer "+auth}});
   if(!response.ok)throw Error("Lecture cloud impossible (HTTP "+response.status+").");
   const remote=await response.json();
   if(remote.backup&&(forcePull||Number(remote.backup.updatedAt)>Number(local.updatedAt))){const restored=await backupDecrypt(remote.backup,key);backupRestore(restored);$("#backupStatus").textContent="Données cloud restaurées";$("#backupSyncInfo").textContent="Sauvegarde privée déchiffrée sur cet appareil. Rechargement…";setTimeout(()=>location.reload(),500);return}
@@ -496,7 +498,7 @@ $("#backupImportFile").onchange=async e=>{const file=e.target.files?.[0];if(!fil
 $("#backupGenerateCode").onclick=()=>{const code=rand(32);backupSetSyncCode(code);$("#backupSyncInfo").textContent="Code privé créé. Copie-le sur ton autre appareil, puis utilise « Relier cet appareil »."};
 $("#backupCopyCode").onclick=async()=>{const code=$("#backupSyncCode").value.trim();if(!code){alert("Crée ou colle d’abord un code.");return}try{await navigator.clipboard.writeText(code);$("#backupSyncInfo").textContent="Code copié. Colle-le sur l’autre appareil."}catch{$("#backupSyncCode").select();$("#backupSyncInfo").textContent="Sélectionne le code puis copie-le manuellement."}};
 $("#backupLinkDevice").onclick=()=>{try{backupSetSyncCode($("#backupSyncCode").value);backupSync(true)}catch(e){alert(e.message)}};
-$("#backupSyncNow").onclick=backupSync;const savedSyncCode=localStorage.getItem(backupSyncKey);if(savedSyncCode)$("#backupSyncCode").value=savedSyncCode;backupSnapshot();setInterval(backupSnapshot,30000);window.addEventListener("beforeunload",backupSnapshot);
+$("#backupSyncNow").onclick=backupSync;const savedSyncCode=localStorage.getItem(backupSyncKey);if(savedSyncCode)$("#backupSyncCode").value=savedSyncCode;backupSnapshot();setInterval(backupSnapshot,30000);if(savedSyncCode){setTimeout(()=>backupSync(),1500);setInterval(()=>{if(navigator.onLine&&!$("#backupSyncNow").disabled)backupSync()},60000)}window.addEventListener("beforeunload",backupSnapshot);
 const eventStoreKey="smk_event_history_v1";
 const eventState={items:(()=>{try{const x=JSON.parse(localStorage.getItem(eventStoreKey)||"[]");return Array.isArray(x)?x.slice(0,100):[]}catch{return []}})(),sound:false,audio:null,toastTimer:null};
 function eventSave(){try{localStorage.setItem(eventStoreKey,JSON.stringify(eventState.items.slice(0,100)))}catch{}}
