@@ -366,9 +366,14 @@ function inventoryObserve(platform,user,text,time){
  const ownAliases=key==="kick"?["ashta","ashta66"]:["ashta66",twitchLogin].filter(Boolean);
  const isOwner=ownAliases.includes(sender);
  // Twitch répond sous le compte de la chaîne ; Kick répond via le bot du jeu.
- const isKnownBot=key==="twitch"?sender==="yotoycarred":sender.includes("lebruitdesbot");
+ // Le bot peut apparaître sous le compte de la chaîne ou sous le compte dédié,
+ // quel que soit le réseau sur lequel la réponse est reçue.
+ const isKnownBot=["yotoycarred","lebruitdesbot","lebruitdesbots"].includes(sender);
  const mentionsOwner=normalizeName(text).includes(owner)||key==="kick"&&normalizeName(text).includes("ashta66");
  const looksLikeInventory=/(inventaire|materiaux|gameflouz|trukemon|bois|bambou|pierre|charbon|plume|pomme|objet|ressource)/i.test(text)||/(?:^|\n)\s*(?:[0-9][0-9 .,_]*\s*[x×]?\s+.{2,}|.{2,}\s*[:：=–-]\s*[0-9])/m.test(text);
+ const hasInventorySignature=/[0-9][0-9 .,_]*\s*GameFlouz/i.test(text)&&/\b[0-9]+\s+objets?\b/i.test(text);
+ const creatureNames=["Pioch'ours","Braisillon","Carpédiem","Radisgrâce","Oreillouz","Caillouxe","Ronfloche"];
+ const looksLikeTrukemons=/trukemons?/i.test(text)||creatureNames.some(name=>normalizeName(text).includes(normalizeName(name)));
  for(const k of ["twitch","kick"]){
   if(inventoryState.active[k]&&now-inventoryState.active[k].startedAt>45000){
    inventoryState.active[k]=null;
@@ -377,17 +382,17 @@ function inventoryObserve(platform,user,text,time){
  }
  const commandMatch=isOwner&&text.match(/(?:^|\s)(!sac|!inventaire|!mat[eé]riaux|!trukemons?)(?=\s|$)/i);
  if(commandMatch){inventoryStartCapture(key,commandMatch[1],time);return;}
- const active=inventoryState.active[key];
+ // Si le flux n'a pas transmis notre propre commande (cas possible sur Kick),
+ // une signature forte du bot permet de démarrer la capture à la réception de sa réponse.
+ let active=inventoryState.active[key];
+ if(!active&&isKnownBot&&hasInventorySignature){inventoryStartCapture(key,"!inventaire",time);active=inventoryState.active[key]}
+ if(!active&&isKnownBot&&looksLikeTrukemons){inventoryStartCapture(key,"!trukemons",time);active=inventoryState.active[key]}
  if(!active||now-active.startedAt>45000||!text.trim())return;
- // La réponse doit venir du bot du jeu et correspondre à une commande personnelle récente.
- // Sur Kick, la commande du compte connecté suffit : le bot n'inclut pas toujours le @pseudo.
- // Sur Twitch, on conserve aussi la vérification explicite de @Ashta66.
- const hasInventorySignature=/[0-9][0-9 .,_]*\s*GameFlouz/i.test(text)&&/\b[0-9]+\s+objets?\b/i.test(text);
- // Le bot peut répondre sans mentionner le joueur. Pour !trukemons, son
- // message peut aussi être une simple liste de noms sans mot-clé "inventaire".
+ // Le bot peut répondre sans mentionner le joueur ; une liste de Trukemons
+ // est recevable même si elle ne contient ni GameFlouz ni le mot inventaire.
  const isTrukemonRequest=/!trukemons?/i.test(active.command);
  const relevantReply=looksLikeInventory||mentionsOwner||isTrukemonRequest;
- if(!relevantReply||(!isKnownBot&&!hasInventorySignature))return;
+ if(!relevantReply||!isKnownBot)return;
  active.raw.push(text.slice(0,1200));
  const raw=active.raw.join("\n"),previous=inventoryState.data[key];
  inventoryState.data[key]={platform:key==="kick"?"Kick":"Twitch",owner:key==="kick"?"Ashta":"Ashta66",command:active.command,at:new Date().toLocaleString("fr-FR"),raw:active.raw.slice(),entries:inventoryParse(raw),history:Array.isArray(previous?.history)?previous.history:[]};
@@ -402,7 +407,7 @@ function inventoryObserve(platform,user,text,time){
   // La capture se clôt après 3 s sans nouveau message du bot.
   if(inventoryState.active[key]===active)inventoryState.active[key]=null;
   if(inventoryState.platform===key)inventoryRender();
- },3000);
+ },8000);
  inventorySave();
  if(inventoryState.platform===key){$("#inventoryStatus").textContent="Inventaire personnel reçu pour "+(key==="kick"?"Ashta":"Ashta66");inventoryRender()}
 }
