@@ -222,6 +222,24 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
  <div class="toolbar"><button class="primary" id="sequenceStart">▶ Lancer la séquence</button><button id="sequencePause" disabled>⏸ Pause</button><button id="sequenceResume" disabled>▶ Reprendre</button><button id="sequenceContinue" disabled>Valider la réponse et continuer</button><button id="sequenceSkipWait" disabled>Continuer sans réponse</button><button id="sequenceStop" disabled>■ Arrêter</button></div>
  <p class="sequence-progress" id="sequenceProgress">Prêt. Enregistre tes étapes puis lance la séquence.</p><div class="suggestion-card" id="sequenceSuggestion"><b id="sequenceSuggestionTitle">Préparation suggérée</b><p id="sequenceSuggestionText"></p><div class="suggestion-actions"><button class="primary" id="sequenceSuggestionAdd">Ajouter à la séquence</button><button id="sequenceSuggestionDismiss">Ignorer</button></div></div>
 </section>
+
+<section class="panel" id="conditionalRulesPanel">
+ <div class="row"><div><span class="platform-kicker">AUTOMATISATIONS CONDITIONNELLES</span><h2 style="margin:3px 0">Règles avec validation</h2></div><span class="status wait" id="rulesStatus">Aucune règle</span></div>
+ <p>Définis une phrase que le bot peut écrire et la commande à préparer. La règle surveille les réponses du bot sur Twitch et Kick. Elle ne peut jamais envoyer seule une commande.</p>
+ <div class="sequence-editor">
+  <div><label for="rulePhrase">Phrase repère dans la réponse du bot</label><input id="rulePhrase" maxlength="100" placeholder="Ex. : il te faut une canne"></div>
+  <div><label for="ruleCommand">Commande à préparer</label><input id="ruleCommand" maxlength="200" placeholder="Ex. : !fabriquer canne"></div>
+  <div><label for="ruleTarget">Plateforme concernée</label><select id="ruleTarget"><option value="both">Twitch + Kick</option><option value="twitch">Twitch uniquement</option><option value="kick">Kick uniquement</option></select></div>
+ </div>
+ <div class="toolbar"><button class="primary" id="ruleAdd">+ Ajouter la règle</button></div>
+ <div id="rulesList" class="knowledge-list"></div>
+ <div class="approval-card" id="ruleApproval" role="status" aria-live="polite">
+  <b id="ruleApprovalTitle">Action à confirmer</b><p id="ruleApprovalText"></p>
+  <div class="approval-actions"><button class="primary" id="ruleApprove">Confirmer et envoyer</button><button id="ruleDismiss">Ignorer</button></div>
+ </div>
+ <p class="muted" style="font-size:12px">Les règles sont privées et enregistrées dans le stockage local de ce navigateur. Une même règle ne peut proposer une action qu'une fois par minute. La confirmation reste obligatoire à chaque déclenchement.</p>
+</section>
+
 <section class="panel knowledge-panel" id="knowledgePanel">
  <div class="row"><div><span class="platform-kicker">BASE DE CONNAISSANCES ÉVOLUTIVE</span><h2 style="margin:3px 0">Encyclopédie du jeu</h2></div><span class="status ok" id="knowledgeCount">Commandes connues</span></div>
  <p>Les effets documentés sont séparés des simples mentions du bot. Les nouvelles commandes repérées dans les chats sont ajoutées comme « à vérifier ».</p>
@@ -286,6 +304,65 @@ function updateDashboard(){
  $("#dashMonitoring").textContent=monitoring?"En cours":"En pause";
  $("#dashMonitoringDetail").textContent=monitoring?"Surveillance des plateformes connectées":"Active les chats pour commencer";
 }
+
+
+const conditionalRulesKey="smk_conditional_rules_v1";
+let conditionalRules=(()=>{try{const v=JSON.parse(localStorage.getItem(conditionalRulesKey)||"[]");return Array.isArray(v)?v.filter(x=>x&&typeof x.phrase==="string"&&typeof x.command==="string"&&["both","twitch","kick"].includes(x.target)).slice(0,50):[]}catch{return []}})();
+let conditionalPending=null;
+function conditionalSave(){try{localStorage.setItem(conditionalRulesKey,JSON.stringify(conditionalRules))}catch(e){$("#rulesStatus").textContent="Stockage indisponible"}}
+function conditionalRender(){
+ const box=$("#rulesList");box.innerHTML="";
+ $("#rulesStatus").textContent=conditionalRules.length+" règle(s)";
+ if(!conditionalRules.length){const p=document.createElement("p");p.className="muted";p.textContent="Aucune règle pour le moment.";box.append(p);return}
+ conditionalRules.forEach(rule=>{
+  const row=document.createElement("div");row.className="knowledge-item";
+  const main=document.createElement("div"),title=document.createElement("b"),detail=document.createElement("p");
+  title.textContent=(rule.enabled?"● Active · ":"○ En pause · ")+rule.phrase;
+  detail.textContent="Préparer "+rule.command+" · "+(rule.target==="both"?"Twitch + Kick":rule.target==="twitch"?"Twitch":"Kick")+" · validation obligatoire";
+  main.append(title,detail);
+  const actions=document.createElement("div");actions.className="toolbar";
+  const toggle=document.createElement("button");toggle.textContent=rule.enabled?"Désactiver":"Activer";toggle.onclick=()=>{rule.enabled=!rule.enabled;conditionalSave();conditionalRender()};
+  const remove=document.createElement("button");remove.textContent="Supprimer";remove.onclick=()=>{conditionalRules=conditionalRules.filter(x=>x.id!==rule.id);conditionalSave();conditionalRender()};
+  actions.append(toggle,remove);row.append(main,actions);box.append(row);
+ });
+}
+$("#ruleAdd").onclick=()=>{
+ const phrase=$("#rulePhrase").value.trim(),command=$("#ruleCommand").value.trim(),target=$("#ruleTarget").value;
+ if(phrase.length<3){alert("La phrase repère doit contenir au moins 3 caractères.");return}
+ if(!command||command.length>200||/[\r\n]/.test(command)){alert("Saisis une commande sur une seule ligne (200 caractères maximum).");return}
+ if(!command.startsWith("!")){alert("Pour éviter les envois accidentels, la commande doit commencer par !.");return}
+ if(conditionalRules.length>=50){alert("Limite de 50 règles atteinte.");return}
+ conditionalRules.unshift({id:Date.now()+"-"+Math.random().toString(36).slice(2,7),phrase,command,target,enabled:true,lastTriggered:0});
+ conditionalSave();conditionalRender();$("#rulePhrase").value="";$("#ruleCommand").value="";
+};
+function conditionalObserveBot(platform,text){
+ const normalized=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ if(conditionalPending)return;
+ const now=Date.now();
+ const rule=conditionalRules.find(r=>r.enabled&&(r.target==="both"||r.target===platform)&&now-(r.lastTriggered||0)>=60000&&normalized.includes(r.phrase.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()));
+ if(!rule)return;
+ rule.lastTriggered=now;conditionalSave();
+ conditionalPending={ruleId:rule.id,command:rule.command,target:rule.target,platform,source:text.slice(0,240)};
+ $("#ruleApprovalTitle").textContent="Règle déclenchée · validation requise";
+ $("#ruleApprovalText").textContent="Le bot a écrit une phrase correspondant à « "+rule.phrase+" ». Commande proposée : "+rule.command+". Cible : "+(rule.target==="both"?"Twitch + Kick":rule.target==="twitch"?"Twitch":"Kick")+". Extrait : « "+text.slice(0,160)+" ». Rien ne sera envoyé sans ton accord.";
+ $("#ruleApproval").classList.add("visible");
+ eventNotify("Action conditionnelle à confirmer",platform==="twitch"?"Twitch":"Kick","Le bot",text);
+}
+$("#ruleApprove").onclick=async()=>{
+ if(!conditionalPending)return;
+ const pending=conditionalPending;conditionalPending=null;$("#ruleApproval").classList.remove("visible");
+ const targets=pending.target==="both"?["twitch","kick"]:[pending.target];
+ try{
+  const results=await Promise.allSettled(targets.map(target=>sendChatCommand(pending.command,target)));
+  const ok=results.filter(x=>x.status==="fulfilled").length;
+  const failed=results.filter(x=>x.status==="rejected").map(x=>x.reason?.message||"Erreur");
+  harvestLog("Règle conditionnelle : "+pending.command+" · "+ok+"/"+targets.length+" plateforme(s) envoyée(s)."+(failed.length?" Erreur(s) : "+failed.join(" ; "):""));
+  eventNotify("Commande conditionnelle envoyée",targets.join(" + "),"SMKcompanion",pending.command+" · "+ok+"/"+targets.length+" envoi(s) réussi(s)");
+ }catch(e){harvestLog("Échec de la règle conditionnelle : "+e.message)}
+};
+$("#ruleDismiss").onclick=()=>{conditionalPending=null;$("#ruleApproval").classList.remove("visible");harvestLog("Proposition conditionnelle ignorée.")};
+conditionalRender();
+
 function analyse(platform,user,text){
  const t=text.toLowerCase(),signals=[];
  const isBot=/lebruitdesbot/i.test(user);
@@ -299,7 +376,7 @@ function analyse(platform,user,text){
   item.platforms[platform]=(item.platforms[platform]||0)+1;
  }
  knowledgeObserve(matches,isBot,platform,text);
- if(isBot)knowledgeCaptureBotReply(platform,text);else if(matches.length)knowledgeQueuePlayerCommands(platform,text);if(isBot)sequenceHandleBotReply(platform,user,text);
+ if(isBot){knowledgeCaptureBotReply(platform,text);conditionalObserveBot(platform,text)}else if(matches.length)knowledgeQueuePlayerCommands(platform,text);if(isBot)sequenceHandleBotReply(platform,user,text);
  if(matches.length){signals.push(matches.length+" commande(s) repérée(s)"+(isBot?" dans une réponse du bot":" dans un message de joueur"));saveDiscovery();renderDiscovery()}
  if(/réussi|trouve|attrape|achete|achète|vendu|récompense|cadeau|plus que|impossible|déjà vendu/i.test(t))signals.push("Résultat ou condition de jeu");
  if(/débloquer|disponible|tapez|écris|pour voir|pour recevoir|pour aider/i.test(t))signals.push("Message d'aide du jeu");
