@@ -99,10 +99,32 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 
 /* Event center and in-tab notifications */
 .event-center{margin:0 0 15px;border:1px solid #49445f;background:linear-gradient(145deg,#211f2b,#191a21 75%)}.event-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.event-toolbar button{font-size:12px}.event-list{display:grid;gap:7px;max-height:270px;overflow:auto;margin-top:12px}.event-item{display:grid;grid-template-columns:95px minmax(0,1fr);gap:10px;padding:9px 10px;background:#111218;border:1px solid #343640;border-radius:9px}.event-time{font-size:11px;color:#9996a5}.event-item b{font-size:12px;color:#d9d2ff}.event-item p{font-size:12px;color:#d0ced6;margin:3px 0 0;overflow-wrap:anywhere}.event-toast{position:fixed;z-index:1000;right:18px;top:18px;width:min(420px,calc(100vw - 36px));padding:14px 16px;border:1px solid #8170d4;border-radius:12px;background:#211f2d;box-shadow:0 14px 45px #0009;opacity:0;transform:translateY(-10px);pointer-events:none;transition:opacity .2s,transform .2s}.event-toast.visible{opacity:1;transform:translateY(0)}.event-toast b{display:block;color:#d6ceff}.event-toast p{font-size:13px;margin:4px 0 0;color:#e3e0eb}.event-empty{font-size:12px;color:var(--muted);padding:10px}@media(max-width:560px){.event-item{grid-template-columns:1fr;gap:2px}.event-toolbar button{flex:1}}
+
+/* SMK Companion dashboard refresh */
+.dashboard{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 16px}
+.dash-card{padding:16px;border:1px solid #383946;border-radius:14px;background:linear-gradient(145deg,#22232e,#171820);min-width:0}
+.dash-card span{display:block;color:#a6a4ad;font-size:10px;font-weight:800;letter-spacing:.11em;text-transform:uppercase}
+.dash-card strong{display:block;font-size:26px;line-height:1.2;margin:7px 0 3px;font-variant-numeric:tabular-nums}
+.dash-card small{color:#aaa8b1;font-size:11px}
+.dashboard-nav{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 18px}
+.dashboard-nav a{color:#d6ceff;text-decoration:none;background:#20212b;border:1px solid #3b3b4a;border-radius:8px;padding:7px 10px;font-size:12px}
+.dashboard-nav a:hover{background:#302b43}
+@media(max-width:850px){.dashboard{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.dashboard-nav{overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px}.dashboard-nav a{white-space:nowrap}}
 </style></head><body>
 <header class="site-header"><div class="header-inner"><div><div class="brand">SMK COMPANION <span>／ YOTOYCARRED</span></div><h1>Le salon de discussion</h1><p>Deux plateformes, un seul espace de suivi.</p></div><a class="back" href="./index.html">← Compagnon</a></div></header>
 <main>
 <div class="privacy-note"><span class="privacy-mark">●</span> Connexions sécurisées · Autorisations conservées dans cette session</div>
+<section class="dashboard" id="dashboard" aria-label="Tableau de bord">
+ <article class="dash-card"><span>Plateformes connectées</span><strong id="dashConnections">0/2</strong><small id="dashConnectionDetail">Twitch et Kick</small></article>
+ <article class="dash-card"><span>Événements mémorisés</span><strong id="dashEvents">0</strong><small>Historique local · 100 derniers</small></article>
+ <article class="dash-card"><span>Commandes connues</span><strong id="dashCommands">0</strong><small id="dashKnowledgeDetail">Encyclopédie privée</small></article>
+ <article class="dash-card"><span>Surveillance</span><strong id="dashMonitoring">En pause</strong><small id="dashMonitoringDetail">Active les chats pour commencer</small></article>
+</section>
+<nav class="dashboard-nav" aria-label="Navigation rapide">
+ <a href="#eventCenter">Notifications</a><a href="#connectionGrid">Connexions</a><a href="#harvestPanel">Commandes</a><a href="#barbePanel">Événements spéciaux</a><a href="#sequencePanel">Séquences</a><a href="#knowledgePanel">Encyclopédie</a><a href="#feed">Chat en direct</a>
+</nav>
+
 
 <section class="panel event-center" id="eventCenter">
  <div class="row"><div><span class="platform-kicker">SURVEILLANCE TWITCH + KICK</span><h2 style="margin:3px 0">Centre de notifications</h2></div><span class="status ok" id="eventCount">0 événement</span></div>
@@ -111,7 +133,7 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
  <div class="event-list" id="eventList"><div class="event-empty">Aucun événement important pour le moment.</div></div>
 </section>
 <div class="event-toast" id="eventToast" role="status" aria-live="polite"><b id="eventToastTitle">Événement détecté</b><p id="eventToastText"></p></div>
-<section class="grid connection-grid">
+<section class="grid connection-grid" id="connectionGrid">
 <article class="panel connection-card twitch-card"><div class="row"><h2><span class="platform-dot twitch-dot"></span>Twitch</h2><span id="twStatus" class="status">Non connecté</span></div>
 <div class="connection-fields"><div><label for="twClient">Client ID</label><input id="twClient" placeholder="Client ID Twitch"></div><div><label for="twChannel">Chaîne</label><input id="twChannel" value="yotoycarred"></div></div>
 <div class="toolbar"><button class="primary" id="twConnect">Connecter Twitch</button><button id="twDisconnect">Déconnecter</button></div><p id="twInfo" class="connection-info muted">Autorisation sécurisée via Twitch.</p>
@@ -232,6 +254,19 @@ function eventNotify(title,platform,user,text){const item={id:Date.now()+"-"+Mat
 function eventClassify(text){const t=text.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();if(/barbe\\s*noire|barbenoire/.test(t)&&/(attaque|attaqu|apparait|surgit|debarque|fuit|repousse|vaincu)/.test(t))return "Barbe Noire";if(/boss|evenement rare|evenement special|attaque imminente|danger|alerte/.test(t))return "Événement important";if(/impossible|pas assez|manque|insuffisant|tu dois|il te faut|prerequis|erreur|echec|refuse/.test(t))return "Erreur / prérequis";if(/recette|pour fabriquer|ingredients?|il faut \\d+|necessite \\d+/.test(t))return "Recette / fabrication";if(/reussi|reçoit|recois|gagne|gagné|recompense|tu obtiens|tu as obtenu|capture|attrape|achete|vendu/.test(t))return "Résultat de commande";if(/commande .*permet|pour voir|pour obtenir|tapez|ecris|débloquer|debloquer/.test(t))return "Aide du jeu";return ""}
 $("#eventSoundToggle").onclick=async()=>{try{const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)throw Error("Audio non pris en charge par ce navigateur.");if(!eventState.audio)eventState.audio=new Ctx();if(eventState.audio.state==="suspended")await eventState.audio.resume();eventState.sound=!eventState.sound;$("#eventSoundToggle").textContent=eventState.sound?"Désactiver le son":"Activer le son";$("#eventSoundStatus").textContent=eventState.sound?"Son activé · alertes dans cet onglet":"Son désactivé";if(eventState.sound)eventBeep()}catch(e){$("#eventSoundStatus").textContent=e.message}};
 $("#eventClear").onclick=()=>{if(!eventState.items.length)return;if(!confirm("Effacer l'historique des événements enregistré dans ce navigateur ?"))return;eventState.items=[];eventSave();eventRender()};eventRender();
+
+function updateDashboard(){
+ const tw=$("#twStatus")?.classList.contains("ok"),ki=$("#kiStatus")?.classList.contains("ok");
+ $("#dashConnections").textContent=(Number(!!tw)+Number(!!ki))+"/2";
+ $("#dashConnectionDetail").textContent=(tw?"Twitch connecté":"Twitch hors ligne")+" · "+(ki?"Kick connecté":"Kick hors ligne");
+ $("#dashEvents").textContent=String(eventState.items.length);
+ const known=Object.keys(knowledgeData||{}).length;
+ $("#dashCommands").textContent=String(known);
+ $("#dashKnowledgeDetail").textContent="Privée · "+Object.values(knowledgeData||{}).filter(x=>x.status==="confirmed").length+" confirmées";
+ const monitoring=tw||ki;
+ $("#dashMonitoring").textContent=monitoring?"En cours":"En pause";
+ $("#dashMonitoringDetail").textContent=monitoring?"Surveillance des plateformes connectées":"Active les chats pour commencer";
+}
 function analyse(platform,user,text){
  const t=text.toLowerCase(),signals=[];
  const isBot=/lebruitdesbot/i.test(user);
@@ -496,7 +531,7 @@ $("#sequenceResume").onclick=()=>{if(!sequenceRunning||!sequencePaused)return;se
 $("#sequenceStop").onclick=()=>sequenceStop("Séquence arrêtée manuellement.");
 sequenceUI();
 
-harvestRender();
+harvestRender();updateDashboard();
 const customCommandInput=$("#customCommandInput"),customCommandSend=$("#customCommandSend"),customCommandStatus=$("#customCommandStatus");
 async function submitCustomCommand(){
  const command=customCommandInput.value.trim(),target=$("#customCommandTarget").value;
@@ -527,6 +562,7 @@ $("#twitchAllAuto").onclick=()=>harvestAutoBatch("twitch");$("#kickAllAuto").onc
 $("#twitchStopAll").onclick=()=>{for(const id of Object.keys(harvestCommands))stopHarvest(id,"twitch");harvestLog("Automatisations Twitch arrêtées")};
 $("#kickStopAll").onclick=()=>{for(const id of Object.keys(harvestCommands))stopHarvest(id,"kick");harvestLog("Automatisations Kick arrêtées")};
 $("#harvestStopAll").onclick=()=>{for(const target of ["twitch","kick","both"])for(const id of Object.keys(harvestCommands))stopHarvest(id,target);harvestLog("ARRÊT GÉNÉRAL : toutes les automatisations sont coupées")};
+const dashboardObserver=new MutationObserver(updateDashboard);for(const id of ["twStatus","kiStatus","liveStatus","eventCount","knowledgeCount"])if($("#"+id))dashboardObserver.observe($("#"+id),{childList:true,subtree:true,attributes:true,characterData:true});setInterval(updateDashboard,3000);
 window.addEventListener("beforeunload",()=>{for(const t of harvestTimers.values()){clearTimeout(t.initial);clearInterval(t.repeat)}});
 
 
