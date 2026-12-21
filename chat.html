@@ -1191,8 +1191,7 @@ async function sendBarbeCommand(command,platform){
   if(!session.kiToken)throw Error("Connecte Kick avant de lancer la défense.");
   const broadcasterId=sessionStorage.getItem("smk_ki_broadcaster_id");if(!broadcasterId)throw Error("Identifiant de chaîne Kick manquant : active d'abord le chat.");
   const worker=sessionStorage.getItem("smk_ki_worker");if(!worker)throw Error("Passerelle Kick indisponible.");
-  const r=await fetch(worker.replace(/\/$/,"")+"/kick/send",{method:"POST",headers:{Authorization:"Bearer "+session.kiToken,"Content-Type":"application/json"},body:JSON.stringify({broadcaster_user_id:Number(broadcasterId),content:command})});
-  const d=await r.json().catch(()=>({}));if(!r.ok||d.is_sent===false)throw Error("Kick : "+(d.message||"envoi refusé."));return;
+  await sendChatCommand(command,"kick");return;
  }
 }
 async function launchBarbeDefense(platform,reason="Lancement manuel"){
