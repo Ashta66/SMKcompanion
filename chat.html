@@ -272,6 +272,7 @@ function inventoryParse(raw){
  const entries=[],seen=new Set();
  for(const line of raw.split(/\n+/).map(x=>x.trim()).filter(Boolean)){
   let m=line.match(/^(.{2,48}?)\s*[:：=–-]\s*([0-9][0-9 .,_]*)\s*(.*)$/);
+  if(!m)m=line.match(/^(.{2,48}?)\s*[x×]\s*([0-9][0-9 .,_]*)$/);
   if(!m)m=line.match(/^([0-9][0-9 .,_]*)\s*[x×]?\s+(.{2,48})$/);
   if(m){const name=(m[1].match(/^\d/) ? m[2] : m[1]).trim().replace(/[•·]+$/,"");const amount=(m[1].match(/^\d/) ? m[1] : m[2]).trim();const key=name.toLowerCase();if(name&& !seen.has(key)){seen.add(key);entries.push({name,amount})}}
  }
