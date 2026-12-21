@@ -166,8 +166,21 @@ export default {
       if (!env.KICK_CHAT_KV) return json({ error: "Chat storage is not configured" }, 503, headers);
       const after = Number(url.searchParams.get("after") || 0);
       try {
-        const listed = await env.KICK_CHAT_KV.list({ prefix: "msg:", limit: 1000 });
-        const items = await Promise.all(listed.keys.map(async entry => {
+        // KV keys already contain the padded receive timestamp. Enumerate key metadata,
+        // then fetch only messages newer than the client's cursor. Do not reread every
+        // stored message on each two-second poll.
+        const keys = [];
+        let cursor = undefined;
+        do {
+          const page = await env.KICK_CHAT_KV.list({ prefix: "msg:", limit: 1000, ...(cursor ? { cursor } : {}) });
+          keys.push(...page.keys);
+          cursor = page.list_complete ? undefined : page.cursor;
+        } while (cursor && keys.length < 10000);
+        keys.sort((a,b) => a.name.localeCompare(b.name));
+        const latestKeyTimestamp = entry => Number(entry?.name?.slice(4, 17)) || 0;
+        // On first load, show only the latest 200 messages; afterwards, only new ones.
+        const pending = keys.filter(entry => latestKeyTimestamp(entry) > after).slice(-200);
+        const items = await Promise.all(pending.map(async entry => {
           const value = await env.KICK_CHAT_KV.get(entry.name);
           if (!value) return null;
           try { return JSON.parse(value); }
@@ -175,11 +188,13 @@ export default {
         }));
         const validItems = items.filter(Boolean).sort((a,b) => a.receivedAt-b.receivedAt);
         return json({
-          messages: validItems.filter(x => Number(x.receivedAt) > after),
+          messages: validItems,
           diagnostics: {
             storageConfigured: true,
-            totalStored: validItems.length,
-            lastReceivedAt: validItems.length ? validItems[validItems.length-1].receivedAt : null,
+            totalStored: keys.length,
+            fetchedCount: validItems.length,
+            lastReceivedAt: keys.length ? latestKeyTimestamp(keys[keys.length-1]) : null,
+            listTruncated: Boolean(cursor),
             workerTime: Date.now(),
             origin: request.headers.get("Origin") || null
           }
