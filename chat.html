@@ -323,22 +323,53 @@ function inventoryStartCapture(platform,command,time=new Date()){
  return true;
 }
 function inventoryParse(raw){
- const entries=[],seen=new Set(),add=(name,amount,type="")=>{name=String(name||"").trim().replace(/[•·:：]+$/,"");amount=String(amount||"").trim();const key=name.toLowerCase();if(name&&amount&&!seen.has(key)){seen.add(key);entries.push({name,amount,...(type?{type}:{})})}};
- const resources=["bois","bambou","pierre","pomme","pommes","charbon","plume","plumes","sel","maïs","mais","fraise","fraises","poisson grillé","salade"],creatures=["Pioch'ours","Braisillon","Carpédiem","Radisgrâce","Oreillouz","Caillouxe","Ronfloche"];
- for(const line of String(raw||"").split(/\n+/).map(x=>x.trim()).filter(Boolean)){
-  for(const part of line.split(/\s*[·•]\s*/)){
-   let m=part.match(/([0-9][0-9 .,_]*)\s*GameFlouz/i);if(m)add("GameFlouz",m[1]);
-   m=part.match(/([0-9]+)\s+objets?\s*\(([^)]{1,600})\)/i);
-   if(m){add("Objets",m[1]);add("Détail des objets",m[2]);for(const token of m[2].split(/[,;]+/)){const name=token.replace(/^\s*(?:n[°o]\s*\d+\s*)/i,"").trim();if(name)add(name,"1")}}
-   for(const name of resources){const re=new RegExp("([0-9][0-9 .,_]*)\\s+"+name+"(?=\\s|$)","i");m=part.match(re);if(m)add(name,m[1])}
-   m=part.match(/trukemons?\s*[:：-]?\s*(.+)$/i)||part.match(/🐾\s*(.+)$/i);
-   if(m){const list=m[1].replace(/^(?:voici|voilà|voila|ta collection|tes trukemons)\s*/i,"").replace(/^[\s:：-]+/,"").split(/[,;|/]+/).map(x=>x.trim()).filter(x=>x&&x.length<70);if(list.length){add("Trukemons",list.join(", "),"Trukemon");for(const name of list)add(name,"1","Trukemon")}}
+ const entries=[],byName=new Map();
+ const add=(name,amount,type="")=>{
+  name=String(name||"").trim().replace(/^[^\\p{L}\\p{N}]+/u,"").replace(/[•·:：]+$/,"").trim();
+  amount=String(amount||"").trim();
+  if(!name||!amount)return;
+  const key=name.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
+  const entry={name,amount,...(type?{type}:{})};
+  if(byName.has(key)){const index=byName.get(key);entries[index]=entry}
+  else{byName.set(key,entries.length);entries.push(entry)}
+ };
+ const creatures=["Pioch'ours","Braisillon","Carpédiem","Radisgrâce","Oreillouz","Caillouxe","Ronfloche"];
+ for(const line of String(raw||"").split(/\\n+/).map(x=>x.trim()).filter(Boolean)){
+  for(const original of line.split(/\\s*[·•]\\s*/)){
+   const part=original.trim();
+   let m=part.match(/([0-9][0-9 .,_]*)\\s*GameFlouz/i);
+   if(m)add("GameFlouz",m[1],"Monnaie");
+   m=part.match(/([0-9]+)\\s+objets?\\s*\\(([^)]{1,900})\\)/i);
+   if(m){
+    add("Objets",m[1],"Résumé");
+    add("Détail des objets",m[2],"Résumé");
+    for(const token of m[2].split(/[,;]+/)){
+     const name=token.replace(/^\\s*(?:n[°o]\\s*\\d+\\s*)/i,"").replace(/\\s*\\+\\d+\\s*$/,"").trim();
+     if(name)add(name,"1","Objet");
+    }
+   }
+   m=part.match(/\\+(\\d+)\\s+autres?\\b/i);
+   if(m)add("Autres objets non détaillés",m[1],"Résumé");
+   m=part.match(/trukemons?\\s*[:：-]?\\s*(.+)$/i)||part.match(/🐾\\s*(.+)$/u);
+   if(m){
+    const list=m[1].replace(/^(?:voici|voilà|voila|ta collection|tes trukemons)\\s*/i,"").replace(/^[\\s:：-]+/,"").split(/[,;|/]+/).map(x=>x.replace(/^@/,"").trim()).filter(x=>x&&x.length<70);
+    if(list.length){add("Trukemons",list.join(", "),"Résumé");for(const name of list)add(name,"1","Trukemon")}
+   }
    for(const name of creatures)if(part.toLowerCase().includes(name.toLowerCase()))add(name,"1","Trukemon");
+   // Format fréquent : emoji + quantité + nom (ex. 🍄 46 champignon).
+   const clean=part.replace(/^[^\\p{L}\\p{N}+]+/u,"").trim();
+   let generic=clean.match(/^([0-9][0-9 .,_]*)\\s+([\\p{L}][\\p{L}\\p{M} '’_-]{1,68})$/u);
+   if(generic&&!/^\\d+\\s*\\//.test(generic[1]))add(generic[2].trim(),generic[1],"Objet");
+   generic=clean.match(/^([\\p{L}][\\p{L}\\p{M} '’_-]{1,68}?)\\s*[:：=–-]\\s*([0-9][0-9 .,_]*)$/u);
+   if(generic)add(generic[1].trim(),generic[2],"Objet");
+   generic=clean.match(/^([\\p{L}][\\p{L}\\p{M} '’_-]{1,68}?)\\s*[x×]\\s*([0-9][0-9 .,_]*)$/u);
+   if(generic)add(generic[1].trim(),generic[2],"Objet");
   }
-  let m=line.match(/^(.{2,48}?)\s*[:：=–-]\s*([0-9][0-9 .,_]*)\s*(.*)$/);
-  if(!m)m=line.match(/^(.{2,48}?)\s*[x×]\s*([0-9][0-9 .,_]*)$/);
-  if(!m)m=line.match(/^([0-9][0-9 .,_]*)\s*[x×]?\s+(.{2,48})$/);
-  if(m){const name=(m[1].match(/^\d/) ? m[2] : m[1]).trim(),amount=(m[1].match(/^\d/) ? m[1] : m[2]).trim();add(name,amount)}
+  // Format en lignes séparées : "Nom : quantité" ou "quantité Nom".
+  const cleanLine=line.replace(/^[^\\p{L}\\p{N}+]+/u,"").trim();
+  let m=cleanLine.match(/^([\\p{L}][\\p{L}\\p{M} '’_-]{1,68}?)\\s*[:：=–-]\\s*([0-9][0-9 .,_]*)\\s*$/u);
+  if(!m)m=cleanLine.match(/^([0-9][0-9 .,_]*)\\s+([\\p{L}][\\p{L}\\p{M} '’_-]{1,68})$/u);
+  if(m){const first=m[1],second=m[2];add(/^[0-9]/.test(first)?second:first,/^[0-9]/.test(first)?first:second,"Objet")}
  }
  return entries;
 }
