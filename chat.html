@@ -412,11 +412,11 @@ const journalKey="smk_game_journal_v1",journalLimit=5000;
 const journalState={items:(()=>{try{const a=JSON.parse(localStorage.getItem(journalKey)||"[]");return Array.isArray(a)?a.slice(0,journalLimit):[]}catch{return []}})()};
 const journalTerms=[["bois","Ressource"],["bambou","Ressource"],["pierre","Ressource"],["pomme","Ressource"],["charbon","Ressource"],["plumes","Ressource"],["sel","Ressource"],["maïs","Ressource"],["mais","Ressource"],["fraise","Ressource"],["poisson grillé","Ressource"],["salade","Ressource"],["GameFlouz","Ressource"],["canne à pêche","Objet"],["canne","Objet"],["pioch'ours","Objet"],["jogging doré","Objet"],["palmes rose","Objet"],["Trukemon","Trukemon"]];
 function journalEntities(text){
- const t=String(text||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase(),out=[];
- for(const [term,type] of journalTerms){const normalized=term.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();if(t.includes(normalized))out.push({name:term,type})}
- const obj=text.match(/\\d+\\s+objets?\\s*\\(([^)]{1,500})\\)/i);
- if(obj)for(const m of obj[1].matchAll(/(?:n[°o]\\s*\\d+\\s*)?([^,·]+)/gi)){const name=m[1].trim();if(name&&name.length<55&&!/^\\d+$/.test(name))out.push({name,type:"Objet"})}
- const truks=text.match(/(?:🐾|trukemons?\\s*[:：]?)([^.\\n]{2,180})/i);
+ const t=String(text||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(),out=[];
+ for(const [term,type] of journalTerms){const normalized=term.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();if(t.includes(normalized))out.push({name:term,type})}
+ const obj=text.match(/\d+\s+objets?\s*\(([^)]{1,500})\)/i);
+ if(obj)for(const m of obj[1].matchAll(/(?:n[°o]\s*\d+\s*)?([^,·]+)/gi)){const name=m[1].trim();if(name&&name.length<55&&!/^\d+$/.test(name))out.push({name,type:"Objet"})}
+ const truks=text.match(/(?:🐾|trukemons?\s*[:：]?)([^.\n]{2,180})/i);
  if(truks)for(const name of truks[1].split(/[,·]/).map(x=>x.trim()).filter(x=>x&&x.length<45))out.push({name,type:"Trukemon"});
  return [...new Map(out.map(x=>[x.type+":"+x.name.toLowerCase(),x])).values()];
 }
@@ -451,7 +451,7 @@ function journalRender(){
  if(rows.length>500){const more=document.createElement("div");more.className="journal-empty";more.textContent="500 premiers résultats affichés sur "+rows.length+". Affine ta recherche pour consulter la suite.";box.append(more)}
 }
 for(const id of ["journalSearch","journalView","journalPlatform","journalFrom","journalTo","journalEntityType"])$("#"+id).addEventListener(id==="journalSearch"?"input":"change",journalRender);
-$("#journalExport").onclick=()=>{const rows=[["date","plateforme","joueur","categorie","message","entites"],...journalState.items.map(x=>[new Date(x.timestamp).toISOString(),x.platform,x.user,x.category,x.text,x.entities.map(e=>e.type+":"+e.name).join(", ")])];const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(";")).join("\\r\\n");const url=URL.createObjectURL(new Blob(["\\ufeff"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="smk-journal-complet.csv";a.click();URL.revokeObjectURL(url)};
+$("#journalExport").onclick=()=>{const rows=[["date","plateforme","joueur","categorie","message","entites"],...journalState.items.map(x=>[new Date(x.timestamp).toISOString(),x.platform,x.user,x.category,x.text,x.entities.map(e=>e.type+":"+e.name).join(", ")])];const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(";")).join("\r\n");const url=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="smk-journal-complet.csv";a.click();URL.revokeObjectURL(url)};
 $("#journalClear").onclick=()=>{if(!journalState.items.length||!confirm("Effacer les messages archivés localement ?"))return;journalState.items=[];journalSave();journalRender()};
 journalRender();
 const eventStoreKey="smk_event_history_v1";
