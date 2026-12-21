@@ -490,7 +490,7 @@ $("#backupImportFile").onchange=async e=>{const file=e.target.files?.[0];if(!fil
 $("#backupGenerateCode").onclick=()=>{const code=rand(32);backupSetSyncCode(code);$("#backupSyncInfo").textContent="Code privé créé. Copie-le sur ton autre appareil, puis utilise « Relier cet appareil »."};
 $("#backupCopyCode").onclick=async()=>{const code=$("#backupSyncCode").value.trim();if(!code){alert("Crée ou colle d’abord un code.");return}try{await navigator.clipboard.writeText(code);$("#backupSyncInfo").textContent="Code copié. Colle-le sur l’autre appareil."}catch{$("#backupSyncCode").select();$("#backupSyncInfo").textContent="Sélectionne le code puis copie-le manuellement."}};
 $("#backupLinkDevice").onclick=()=>{try{backupSetSyncCode($("#backupSyncCode").value);backupSync(true)}catch(e){alert(e.message)}};
-$("#backupSyncNow").onclick=backupSync;backupSnapshot();setInterval(backupSnapshot,30000);window.addEventListener("beforeunload",backupSnapshot);
+$("#backupSyncNow").onclick=backupSync;const savedSyncCode=localStorage.getItem(backupSyncKey);if(savedSyncCode)$("#backupSyncCode").value=savedSyncCode;backupSnapshot();setInterval(backupSnapshot,30000);window.addEventListener("beforeunload",backupSnapshot);
 const eventStoreKey="smk_event_history_v1";
 const eventState={items:(()=>{try{const x=JSON.parse(localStorage.getItem(eventStoreKey)||"[]");return Array.isArray(x)?x.slice(0,100):[]}catch{return []}})(),sound:false,audio:null,toastTimer:null};
 function eventSave(){try{localStorage.setItem(eventStoreKey,JSON.stringify(eventState.items.slice(0,100)))}catch{}}
