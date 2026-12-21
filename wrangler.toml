@@ -15,3 +15,8 @@ id = "5af91aed925d457ebe8d6c5ec64804c0"
 
 [secrets]
 required = ["KICK_CLIENT_SECRET"]
+
+[[d1_databases]]
+binding = "KICK_CHAT_DB"
+database_name = "smk-kick-chat"
+database_id = "45ee2654-863e-4db1-be05-fe768b8c2b02"
