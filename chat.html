@@ -708,9 +708,9 @@ function sequenceSuggestFromReply(platform,text){
  else if(/pas assez de pierre|pierre insuffisante|manque.*pierre/.test(t)){id="miner";command="!miner";why="Le message indique un manque de pierre. Le minage est documenté ; vérifie ensuite ton inventaire."}
  else if(/pas assez de bambou|manque.*bambou/.test(t)){id="cueillir";command="!cueillir";why="Le message indique un manque de bambou. La cueillette peut en fournir ; vérifie ensuite ton inventaire."}
  const panel=$("#sequenceSuggestion");if(!command){panel.classList.remove("visible");return}
- panel.dataset.command=command;panel.dataset.id=id;panel.dataset.target=platform||$("#sequenceTarget").value;
+ panel.dataset.command=command;panel.dataset.id=id;panel.dataset.target=platform?String(platform).toLowerCase():$("#sequenceTarget").value;
  $("#sequenceSuggestionTitle").textContent="Préparation suggérée · "+command;
- $("#sequenceSuggestionText").textContent=why+" Détecté sur "+(platform==="twitch"?"Twitch":platform==="kick"?"Kick":"la conversation")+". Proposition uniquement : aucune commande n’est envoyée.";
+ $("#sequenceSuggestionText").textContent=why+" Détecté sur "+(String(platform).toLowerCase()==="twitch"?"Twitch":String(platform).toLowerCase()==="kick"?"Kick":"la conversation")+". Proposition uniquement : aucune commande n’est envoyée.";
  $("#sequenceSuggestionAdd").textContent=sequenceRunning?"Ajouter à la séquence":"Préparer la commande";
  panel.classList.add("visible");
 }
@@ -719,7 +719,7 @@ $("#sequenceSuggestionDismiss").onclick=()=>$("#sequenceSuggestion").classList.r
 
 function sequenceHandleBotReply(platform,user,text){
  if(!sequenceRunning||!sequenceAwaitingBot)return;
- const target=$("#sequenceTarget").value;if(target!=="both"&&target!==platform)return;
+ const target=$("#sequenceTarget").value;if(target!=="both"&&target!==String(platform).toLowerCase())return;
  sequenceAwaitingBot=false;sequenceAwaitingApproval=true;sequencePaused=true;sequenceWaitReply=text.slice(0,240);sequenceAssessment=sequenceAssessReply(text);sequenceSuggestFromReply(platform,text);
  if(sequenceWaitTimer)clearTimeout(sequenceWaitTimer);sequenceWaitTimer=null;
  $("#sequenceProgress").textContent=sequenceAssessment.status+" · "+sequenceAssessment.advice+" Réponse ("+platform+") : « "+sequenceWaitReply+" »";
