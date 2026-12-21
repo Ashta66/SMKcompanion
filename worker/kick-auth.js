@@ -209,6 +209,25 @@ export default {
           body: JSON.stringify({ type: "user", broadcaster_user_id: broadcasterId, content })
         });
         const payload = await upstream.json().catch(() => ({}));
+        if (upstream.status === 401) {
+          let tokenInfo = null;
+          try {
+            const check = await fetch("https://id.kick.com/oauth/token/introspect", {
+              method: "POST",
+              headers: { "Authorization": authorization, "Accept": "application/json" }
+            });
+            const checked = await check.json().catch(() => ({}));
+            tokenInfo = checked.data || checked;
+          } catch {}
+          const active = tokenInfo?.active === true;
+          const scopes = typeof tokenInfo?.scope === "string" ? tokenInfo.scope.split(/\\s+/).filter(Boolean) : [];
+          const hasChatWrite = scopes.includes("chat:write");
+          let reason = "Kick a refusé le jeton (401).";
+          if (tokenInfo?.active === false) reason = "Le jeton utilisateur Kick est expiré, révoqué ou invalide. Déconnecte puis reconnecte Kick.";
+          else if (active && !hasChatWrite) reason = "Le jeton Kick est valide, mais l’autorisation chat:write manque. Il faut autoriser cette permission dans l’application Kick puis reconnecter le compte.";
+          else if (active && hasChatWrite) reason = "Le jeton Kick est actif et possède chat:write, mais l’API refuse l’envoi. Vérification du type de jeton et du compte nécessaire.";
+          return json({ error: reason, diagnostics: { active: tokenInfo?.active ?? null, tokenType: tokenInfo?.token_type ?? null, scopes, clientMatches: tokenInfo?.client_id ? tokenInfo.client_id === env.KICK_CLIENT_ID : null, kickMessage: payload.message || payload.error || null } }, 401, headers);
+        }
         return json(upstream.ok ? payload : { error: payload.message || "Kick chat send failed.", details: payload }, upstream.status, headers);
       } catch {
         return json({ error: "Could not reach Kick chat API." }, 502, headers);
