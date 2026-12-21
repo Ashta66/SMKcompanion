@@ -50,6 +50,7 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 @media(max-width:640px){.header-inner{align-items:flex-start;flex-direction:column}.connection-fields,.kick-fields{grid-template-columns:1fr 1fr}.connection-card .toolbar button{flex:1}.privacy-note{font-size:11px}}
 
 
+.custom-command-box{margin:16px 0;padding:15px;border:1px solid #514b72;border-radius:12px;background:linear-gradient(145deg,#211f2d,#191a21 75%)}.custom-command-box h3{margin:0 0 3px;font-size:17px}.custom-command-box p{font-size:12px;margin:6px 0 0}.custom-command-controls{display:grid;grid-template-columns:minmax(0,1fr) 150px auto;gap:9px;margin-top:12px}.custom-command-controls input,.custom-command-controls select{min-width:0;width:100%;height:39px;padding:8px 10px;background:#111218;color:var(--text);border:1px solid var(--line);border-radius:8px}.custom-command-controls button{height:39px}@media(max-width:640px){.custom-command-controls{grid-template-columns:1fr 1fr}.custom-command-controls input{grid-column:1/-1}.custom-command-controls button{width:100%}}
 .harvest-command-head{display:flex;align-items:center;gap:11px;min-width:0}.harvest-art{width:54px;height:54px;flex:0 0 54px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(145deg,#292a38,#20212b);border:1px solid #414250}.harvest-art svg{width:46px;height:46px;display:block}.harvest-command-name{min-width:0;flex:1}.harvest-command-name h4{margin:0 0 2px}.harvest-command-name code{font-size:14px}.harvest-card .toolbar{margin-top:12px}
 
 /* Platform identity and Barbe Noire defense */
@@ -112,6 +113,15 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 <div class="row"><h2>Centre de récolte</h2><span id="harvestStatus" class="status wait">Automatisation désactivée</span></div>
 <p>Commandes indépendantes pour chaque plateforme. Chaque commande se lance séparément, sur Twitch, Kick ou les deux chats.</p>
 <div class="consent" style="margin:12px 0"><b>Contrôle de sécurité :</b> aucun automatisme ne démarre au chargement. Chaque activation globale demande ton accord. L'arrêt général coupe immédiatement toutes les tâches.</div>
+<div class="custom-command-box">
+ <h3>Commande libre</h3><p class="muted">Écris une commande ou un message à envoyer depuis ton compte connecté.</p>
+ <div class="custom-command-controls">
+  <input id="customCommandInput" type="text" maxlength="500" autocomplete="off" placeholder="Ex. : !fabriquer canne" aria-label="Commande libre à envoyer">
+  <select id="customCommandTarget" aria-label="Plateforme de destination"><option value="twitch">Twitch</option><option value="kick">Kick</option><option value="both">Twitch + Kick</option></select>
+  <button class="primary" id="customCommandSend" type="button">Envoyer</button>
+ </div>
+ <p class="muted" id="customCommandStatus" role="status" aria-live="polite">La commande sera envoyée une seule fois sur la ou les plateformes choisies.</p>
+</div>
 <div class="harvest-dual-actions"><button id="harvestStopAll">Arrêt général</button></div>
 <div class="platform-panels">
 <section class="platform-harvest twitch-harvest">
@@ -354,7 +364,25 @@ harvestArt.pecher=harvestArt.cueillir;
 function harvestRender(){for(const platform of ["twitch","kick"]){const grid=$("#"+platform+"HarvestGrid");grid.innerHTML="";for(const [id,command] of Object.entries(harvestCommands)){const card=document.createElement("article");card.className="harvest-card";card.innerHTML='<div class="harvest-command-head"><span class="harvest-art">'+harvestArt[id]+'</span><div class="harvest-command-name"><h4>'+harvestLabels[id]+'</h4><code>'+command+'</code></div><span class="status" id="hs-'+platform+'-'+id+'">Manuel</span></div><div class="toolbar"><button class="primary" data-send="'+id+'" data-platform="'+platform+'">Envoyer maintenant</button><button data-auto="'+id+'" data-platform="'+platform+'">Activer auto</button></div><div class="auto-row"><label for="interval-'+platform+'-'+id+'" style="margin:0">Intervalle (min)</label><input class="interval" id="interval-'+platform+'-'+id+'" type="number" min="1" max="240" value="10"></div><p class="muted" id="next-'+platform+'-'+id+'" style="font-size:12px;margin:6px 0 0">Automatique désactivé</p><button class="dual-send" data-send="'+id+'" data-platform="both">Envoyer aussi sur Twitch + Kick</button>';grid.append(card)}}}
 function harvestState(id,target,on){for(const platform of harvestTargets(target)){const e=$("#hs-"+platform+"-"+id);if(!e)continue;e.textContent=on?"AUTO":"Manuel";e.className="status "+(on?"ok":"");const b=document.querySelector('[data-auto="'+id+'"][data-platform="'+platform+'"]');if(b)b.textContent=on?"Désactiver auto":"Activer auto";const next=$("#next-"+platform+"-"+id);if(next)next.textContent=on?"Commande répétée selon l'intervalle défini":"Automatique désactivé"}}
 function harvestStatus(){const n=harvestTimers.size;status("#harvestStatus",n?n+" automatisme(s) actif(s)":"Automatisation désactivée",n?"ok":"wait");for(const p of ["twitch","kick"]){const count=[...harvestTimers.keys()].filter(k=>k.startsWith(p+":")||k.startsWith("both:")).length;status("#"+p+"AutoStatus",count?count+" action(s) en auto":"Automatique désactivé",count?"ok":"wait")}}
-async function sendHarvestTo(id,target){const command=harvestCommands[id];if(!command)throw Error("Commande inconnue.");if(target==="twitch"){if(!session.twToken||!session.twUser?.user_id)throw Error("Twitch doit être connecté avec l'autorisation user:write:chat.");const client=sessionStorage.getItem("smk_tw_client");if(!client)throw Error("Client ID Twitch manquant.");if(!twBroadcasterId){const h={Authorization:"Bearer "+session.twToken,"Client-Id":client};const r=await fetch("https://api.twitch.tv/helix/users?login="+encodeURIComponent($("#twChannel").value.trim()),{headers:h});const d=await r.json();if(!r.ok||!d.data?.[0])throw Error("Impossible d'identifier la chaîne Twitch.");twBroadcasterId=d.data[0].id}const r=await fetch("https://api.twitch.tv/helix/chat/messages",{method:"POST",headers:{Authorization:"Bearer "+session.twToken,"Client-Id":client,"Content-Type":"application/json"},body:JSON.stringify({broadcaster_id:twBroadcasterId,sender_id:session.twUser.user_id,message:command})});const d=await r.json().catch(()=>({}));if(!r.ok||d.data?.[0]?.is_sent===false)throw Error("Twitch : "+(d.message||d.data?.[0]?.drop_reason?.message||"envoi refusé (vérifie user:write:chat)."));return "Twitch"}if(target==="kick"){if(!session.kiToken)throw Error("Kick doit être connecté avec l'autorisation chat:write.");const broadcasterId=sessionStorage.getItem("smk_ki_broadcaster_id");if(!broadcasterId)throw Error("Identifiant de la chaîne Kick manquant : réactive la réception du chat.");const worker=sessionStorage.getItem("smk_ki_worker");if(!worker)throw Error("Passerelle Kick indisponible.");const r=await fetch(worker.replace(/\/$/,"")+"/kick/send",{method:"POST",headers:{Authorization:"Bearer "+session.kiToken,"Content-Type":"application/json"},body:JSON.stringify({broadcaster_user_id:Number(broadcasterId),content:command})});const d=await r.json().catch(()=>({}));if(!r.ok||d.is_sent===false)throw Error("Kick : "+(d.message||"envoi refusé (vérifie chat:write)."));return "Kick"}throw Error("Plateforme inconnue.")}
+async function sendChatCommand(command,target){
+ if(!command||command.length>500||command.includes("\n")||command.includes("\r"))throw Error("La commande doit tenir sur une seule ligne (500 caractères maximum).");
+ if(target==="twitch"){
+  if(!session.twToken||!session.twUser?.user_id)throw Error("Twitch doit être connecté avec l'autorisation user:write:chat.");
+  const client=sessionStorage.getItem("smk_tw_client");if(!client)throw Error("Client ID Twitch manquant.");
+  if(!twBroadcasterId){const h={Authorization:"Bearer "+session.twToken,"Client-Id":client};const r=await fetch("https://api.twitch.tv/helix/users?login="+encodeURIComponent($("#twChannel").value.trim()),{headers:h});const d=await r.json();if(!r.ok||!d.data?.[0])throw Error("Impossible d'identifier la chaîne Twitch.");twBroadcasterId=d.data[0].id}
+  const r=await fetch("https://api.twitch.tv/helix/chat/messages",{method:"POST",headers:{Authorization:"Bearer "+session.twToken,"Client-Id":client,"Content-Type":"application/json"},body:JSON.stringify({broadcaster_id:twBroadcasterId,sender_id:session.twUser.user_id,message:command})});
+  const d=await r.json().catch(()=>({}));if(!r.ok||d.data?.[0]?.is_sent===false)throw Error("Twitch : "+(d.message||d.data?.[0]?.drop_reason?.message||"envoi refusé (vérifie user:write:chat)."));return "Twitch";
+ }
+ if(target==="kick"){
+  if(!session.kiToken)throw Error("Kick doit être connecté avec l'autorisation chat:write.");
+  const broadcasterId=sessionStorage.getItem("smk_ki_broadcaster_id");if(!broadcasterId)throw Error("Identifiant de la chaîne Kick manquant : réactive la réception du chat.");
+  const worker=sessionStorage.getItem("smk_ki_worker");if(!worker)throw Error("Passerelle Kick indisponible.");
+  const r=await fetch(worker.replace(new RegExp("/$"),"")+"/kick/send",{method:"POST",headers:{Authorization:"Bearer "+session.kiToken,"Content-Type":"application/json"},body:JSON.stringify({broadcaster_user_id:Number(broadcasterId),content:command})});
+  const d=await r.json().catch(()=>({}));if(!r.ok||d.is_sent===false)throw Error("Kick : "+(d.message||"envoi refusé (vérifie chat:write)."));return "Kick";
+ }
+ throw Error("Plateforme inconnue.");
+}
+async function sendHarvestTo(id,target){const command=harvestCommands[id];if(!command)throw Error("Commande inconnue.");return sendChatCommand(command,target)}
 async function sendHarvest(id,target="twitch"){const targets=harvestTargets(target);const settled=await Promise.allSettled(targets.map(p=>sendHarvestTo(id,p)));const successes=settled.filter(x=>x.status==="fulfilled").map(x=>x.value);const errors=settled.filter(x=>x.status==="rejected").map(x=>x.reason?.message||"Erreur inconnue");harvestLastSent=Date.now();if(successes.length)harvestLog(harvestCommands[id]+" envoyé sur "+successes.join(" + "),"ok");if(errors.length){const message=errors.join(" / ");harvestLog(harvestCommands[id]+" : "+message,"error");throw Error(message)}return successes}
 function stopHarvest(id,target){const key=harvestKey(id,target),t=harvestTimers.get(key);if(t){clearTimeout(t.initial);clearInterval(t.repeat)}harvestTimers.delete(key);harvestState(id,target,false);harvestStatus()}
 function startHarvest(id,target,ask=true,delayMs=0){const key=harvestKey(id,target);if(harvestTimers.has(key))return true;const interval=Number($("#interval-"+target+"-"+id)?.value||$("#interval-twitch-"+id)?.value);if(!Number.isFinite(interval)||interval<1||interval>240){alert("Choisis un intervalle entre 1 et 240 minutes.");return false}if(ask&&!confirm("Autoriser l'envoi automatique de "+harvestCommands[id]+" toutes les "+interval+" minute(s) sur "+(target==="both"?"Twitch + Kick":target==="twitch"?"Twitch":"Kick")+" ?"))return false;const entry={initial:null,repeat:null};entry.initial=setTimeout(async()=>{if(!harvestTimers.has(key))return;try{if(Date.now()-harvestLastSent>=12000)await sendHarvest(id,target)}catch(e){stopHarvest(id,target);alert("Automatisme "+harvestCommands[id]+" arrêté : "+e.message);return}entry.repeat=setInterval(async()=>{if(Date.now()-harvestLastSent<12000)return;try{await sendHarvest(id,target)}catch(e){stopHarvest(id,target);alert("Automatisme "+harvestCommands[id]+" arrêté : "+e.message)}},interval*60000)},delayMs);harvestTimers.set(key,entry);harvestState(id,target,true);harvestStatus();harvestLog("Mode auto activé pour "+harvestCommands[id]+" ("+(target==="both"?"Twitch + Kick":target)+")");return true}
@@ -412,6 +440,22 @@ $("#sequenceStop").onclick=()=>sequenceStop("Séquence arrêtée manuellement.")
 sequenceUI();
 
 harvestRender();
+const customCommandInput=$("#customCommandInput"),customCommandSend=$("#customCommandSend"),customCommandStatus=$("#customCommandStatus");
+async function submitCustomCommand(){
+ const command=customCommandInput.value.trim(),target=$("#customCommandTarget").value;
+ if(!command){customCommandStatus.textContent="Écris d'abord une commande.";customCommandInput.focus();return}
+ customCommandSend.disabled=true;customCommandStatus.textContent="Envoi en cours…";
+ try{
+  const results=await Promise.allSettled(harvestTargets(target).map(p=>sendChatCommand(command,p)));
+  const ok=results.filter(x=>x.status==="fulfilled").map(x=>x.value),errors=results.filter(x=>x.status==="rejected").map(x=>x.reason?.message||"Erreur inconnue");
+  if(ok.length)harvestLog("Commande libre « "+command+" » envoyée sur "+ok.join(" + "),"ok");
+  if(errors.length){customCommandStatus.textContent=(ok.length?"Envoyée sur "+ok.join(" + ")+". ":"")+"Erreur : "+errors.join(" / ");harvestLog("Commande libre « "+command+" » : "+errors.join(" / "),"error")}
+  else customCommandStatus.textContent="Commande envoyée sur "+ok.join(" + ")+".";
+ }catch(e){customCommandStatus.textContent=e.message;harvestLog("Commande libre : "+e.message,"error")}
+ finally{customCommandSend.disabled=false}
+}
+customCommandSend.addEventListener("click",submitCustomCommand);
+customCommandInput.addEventListener("keydown",e=>{if(e.key==="Enter")submitCustomCommand()});
 for(const platform of ["twitch","kick"]){
  const grid=$("#"+platform+"HarvestGrid");
  grid.addEventListener("click",async e=>{
