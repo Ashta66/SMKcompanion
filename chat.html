@@ -450,7 +450,7 @@ function sequenceHandleBotReply(platform,user,text){
  sequenceAwaitingBot=false;sequenceAwaitingApproval=true;sequencePaused=true;sequenceWaitReply=text.slice(0,240);
  if(sequenceWaitTimer)clearTimeout(sequenceWaitTimer);sequenceWaitTimer=null;
  $("#sequenceProgress").textContent="Réponse du bot reçue sur "+platform+" : « "+sequenceWaitReply+" » · Vérifie le résultat puis valide la suite.";
- sequenceUI();eventNotify("Réponse du bot",platform,user,text);
+ sequenceUI();harvestLog("Réponse du bot reçue sur "+platform+" : "+text.slice(0,180));
 }
 async function sequenceRunStep(){
  if(!sequenceRunning||sequencePaused)return;
