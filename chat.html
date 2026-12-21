@@ -283,7 +283,7 @@ function inventoryParse(raw){
 }
 function inventoryRender(){
  const box=$("#inventorySummary"),rawBox=$("#inventoryRaw"),data=inventoryState.data[inventoryState.platform],platformName=inventoryState.platform==="kick"?"Kick":"Twitch";
- box.innerHTML="";rawBox.innerHTML="";
+ box.innerHTML="";rawBox.innerHTML="";$("#inventoryHistory").innerHTML="<h3>Évolution depuis le relevé précédent</h3><div class=\"event-empty\">Deux relevés sont nécessaires pour comparer les quantités.</div>";
  $("#inventoryTabTwitch").classList.toggle("active",inventoryState.platform==="twitch");$("#inventoryTabKick").classList.toggle("active",inventoryState.platform==="kick");
  $("#inventoryTabTwitch").setAttribute("aria-pressed",String(inventoryState.platform==="twitch"));$("#inventoryTabKick").setAttribute("aria-pressed",String(inventoryState.platform==="kick"));
  const active=inventoryState.active[inventoryState.platform];
