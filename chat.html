@@ -244,7 +244,7 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
  <div class="row"><div><span class="platform-kicker">BASE DE CONNAISSANCES ÉVOLUTIVE</span><h2 style="margin:3px 0">Encyclopédie du jeu</h2></div><span class="status ok" id="knowledgeCount">Commandes connues</span></div>
  <p>Les effets documentés sont séparés des simples mentions du bot. Les nouvelles commandes repérées dans les chats sont ajoutées comme « à vérifier ».</p>
  <div class="knowledge-tools"><input id="knowledgeSearch" type="search" placeholder="Rechercher une commande, un objet ou un effet…"><select id="knowledgeCategory"><option value="all">Toutes les catégories</option><option value="Récolte">Récolte</option><option value="Inventaire & économie">Inventaire & économie</option><option value="Construction">Construction</option><option value="Fabrication">Fabrication</option><option value="Combat & événements">Combat & événements</option><option value="Trukemons">Trukemons</option><option value="Social & divers">Social & divers</option><option value="À vérifier">À vérifier</option></select></div>
- <div class="toolbar" style="margin:10px 0"><button id="knowledgeExport">Exporter l’encyclopédie privée</button><button id="knowledgeImport">Importer une sauvegarde</button><input id="knowledgeImportFile" type="file" accept="application/json,.json" hidden></div><p id="knowledgeReviewStatus" class="muted" style="font-size:11px">Les réponses ambiguës ne sont pas attribuées au hasard.</p><div class="knowledge-list" id="knowledgeList"></div>
+ <div class="toolbar" style="margin:10px 0"><button id="knowledgeExport">Exporter l’encyclopédie privée</button><button id="knowledgeImport">Importer une sauvegarde</button><input id="knowledgeImportFile" type="file" accept="application/json,.json" hidden></div><p id="knowledgeReviewStatus" class="muted" style="font-size:11px">Les réponses ambiguës ne sont pas attribuées au hasard.</p><div id="knowledgeReviewList" class="knowledge-list"></div><div class="knowledge-list" id="knowledgeList"></div>
  <p class="muted" style="font-size:11px;margin:12px 0 0">Les réponses du bot sont rapprochées des commandes récentes. Les résultats, erreurs, prérequis et recettes restent des indices à confirmer. Tout est conservé dans ce navigateur ; aucune commande inconnue n'est ajoutée aux boutons ou envoyée automatiquement.</p>
 </section>
 <section class="panel"><h2>Analyse automatique</h2><p id="analysis">Les messages seront classés ici : commandes, réponses du jeu, indices possibles et conversations ordinaires. Les déductions resteront des hypothèses tant qu'elles ne seront pas vérifiées.</p><div id="signals"></div></section>
@@ -463,6 +463,27 @@ function knowledgeAddObservation(cmd,platform,text,type,source="association auto
  item.reviewState=item.recipeConflict?"conflict":"pending";
  knowledgeSave();knowledgeRender();updateDashboard();
 }
+function knowledgeReviewRender(){
+ const box=$("#knowledgeReviewList");if(!box)return;
+ let review=[];try{review=JSON.parse(localStorage.getItem(knowledgeReviewKey)||"[]")}catch{}
+ box.innerHTML="";
+ if(!review.length){$("#knowledgeReviewStatus").textContent="Aucune réponse ambiguë en attente.";return}
+ $("#knowledgeReviewStatus").textContent=review.length+" réponse(s) ambiguë(s) à attribuer manuellement.";
+ for(const entry of review.slice(0,10)){
+  const card=document.createElement("article");card.className="knowledge-item";
+  const title=document.createElement("b");title.textContent="Réponse non attribuée · "+entry.platform+" · "+entry.type;
+  const body=document.createElement("p");body.textContent="« "+entry.text+" »";
+  const meta=document.createElement("p");meta.className="muted";meta.style.fontSize="11px";meta.textContent=entry.at+" · candidates : "+entry.candidates.join(", ");
+  const actions=document.createElement("div");actions.className="toolbar";
+  for(const cmd of entry.candidates){
+   const assign=document.createElement("button");assign.textContent="Associer à "+cmd;
+   assign.onclick=()=>{knowledgeAddObservation(cmd,entry.platform,entry.text,entry.type,"association manuelle");review=review.filter(x=>x.id!==entry.id);try{localStorage.setItem(knowledgeReviewKey,JSON.stringify(review))}catch{}knowledgeReviewRender()};
+   actions.append(assign);
+  }
+  const discard=document.createElement("button");discard.textContent="Écarter";discard.onclick=()=>{review=review.filter(x=>x.id!==entry.id);try{localStorage.setItem(knowledgeReviewKey,JSON.stringify(review))}catch{}knowledgeReviewRender()};
+  actions.append(discard);card.append(title,body,meta,actions);box.append(card);
+ }
+}
 function knowledgeCaptureBotReply(platform,text){
  const type=knowledgeReplyType(text);if(!type)return;
  const now=Date.now();
@@ -488,7 +509,7 @@ function knowledgeCaptureBotReply(platform,text){
   const review=(()=>{try{return JSON.parse(localStorage.getItem(knowledgeReviewKey)||"[]")}catch{return []}})();
   review.unshift({id:now+"-"+Math.random().toString(36).slice(2,7),platform,text:text.slice(0,300),type,candidates:[...new Set(candidates.map(p=>p.cmd))],at:new Date(now).toLocaleString("fr-FR")});
   try{localStorage.setItem(knowledgeReviewKey,JSON.stringify(review.slice(0,50)))}catch{}
-  $("#knowledgeReviewStatus").textContent="Réponse ambiguë conservée · "+Math.min(50,review.length)+" à examiner";
+  knowledgeReviewRender();
  }
 }
 function knowledgeObserve(matches,isBot,platform,text){
@@ -536,7 +557,7 @@ function knowledgeRender(){
   list.append(card);
  }
 }
-$("#knowledgeSearch").addEventListener("input",knowledgeRender);$("#knowledgeCategory").addEventListener("change",knowledgeRender);knowledgeSave();knowledgeRender();
+$("#knowledgeSearch").addEventListener("input",knowledgeRender);$("#knowledgeCategory").addEventListener("change",knowledgeRender);knowledgeSave();knowledgeRender();knowledgeReviewRender();
 
 $("#knowledgeExport").onclick=()=>{
  const payload={format:"smk-game-knowledge",version:1,exportedAt:new Date().toISOString(),commands:knowledgeData};
