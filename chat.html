@@ -300,7 +300,7 @@ function inventorySave(){try{localStorage.setItem(inventoryKey,JSON.stringify(in
 function inventoryPlatformKey(platform){return String(platform||"").toLowerCase().includes("kick")?"kick":"twitch"}
 function inventoryStartCapture(platform,command,time=new Date()){
  const key=inventoryPlatformKey(platform),owner=key==="kick"?"ashta":"ashta66";
- const match=String(command||"").match(/(?:^|\\s)(!sac|!inventaire|!mat[eé]riaux)(?=\\s|$)/i);
+ const match=String(command||"").match(/(?:^|\s)(!sac|!inventaire|!mat[eé]riaux)(?=\s|$)/i);
  if(!match)return false;
  inventoryState.active[key]={platform:key,owner,command:match[1].toLowerCase(),startedAt:Date.now(),raw:[],time:time.toLocaleString("fr-FR")};
  if(inventoryState.platform===key)$("#inventoryStatus").textContent="📥 Commande détectée · attente de la réponse du bot sur "+(key==="kick"?"Kick":"Twitch")+"…";
@@ -357,7 +357,7 @@ function inventoryObserve(platform,user,text,time){
    if(inventoryState.platform===k)$("#inventoryStatus").textContent="Aucune réponse personnelle détectée après 45 s";
   }
  }
- const commandMatch=isOwner&&text.match(/(?:^|\\s)(!sac|!inventaire|!mat[eé]riaux)(?=\\s|$)/i);
+ const commandMatch=isOwner&&text.match(/(?:^|\s)(!sac|!inventaire|!mat[eé]riaux)(?=\s|$)/i);
  if(commandMatch){inventoryStartCapture(key,commandMatch[1],time);return;}
  const active=inventoryState.active[key];
  if(!active||now-active.startedAt>45000||!text.trim())return;
