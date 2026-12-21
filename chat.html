@@ -843,15 +843,24 @@ if(type==="session_reconnect"){status("#liveStatus","Reconnexion EventSub…","w
 ws.onerror=()=>status("#liveStatus","Erreur WebSocket","bad");ws.onclose=()=>{if(session.ws===ws)status("#liveStatus","Flux arrêté","wait")};}
 let kickPollTimer=null,kickAfter=0,kickSeen=new Set();
 async function pollKick(){
- const worker=sessionStorage.getItem('smk_ki_worker');if(!worker||!session.kiToken)return;
- try{const r=await fetch(worker.replace(/\/$/,'')+'/kick/messages?after='+kickAfter);if(!r.ok)throw Error('Worker HTTP '+r.status);const d=await r.json();
+ // Always use the URL currently visible in the Kick connection panel. The URL
+ // saved during an earlier OAuth session can be stale after Worker migrations.
+ const worker=($('#kiWorker')?.value||sessionStorage.getItem('smk_ki_worker')||'').trim();
+ if(!worker||!session.kiToken)return;
+ sessionStorage.setItem('smk_ki_worker',worker);
+ try{
+ const endpoint=worker.replace(/\/$/,'')+'/kick/messages?after='+kickAfter;
+ const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),10000);
+ let r;try{r=await fetch(endpoint,{method:'GET',mode:'cors',cache:'no-store',signal:controller.signal})}finally{clearTimeout(timeout)}
+ if(!r.ok)throw Error('Worker HTTP '+r.status);
+ const d=await r.json();
  for(const item of d.messages||[]){if(kickSeen.has(item.id))continue;kickSeen.add(item.id);kickAfter=Math.max(kickAfter,Number(item.receivedAt)||0);const x=item.payload||{};addMessage('Kick',x.sender?.username||'Utilisateur Kick',x.content||'',new Date(x.created_at||item.receivedAt||Date.now()));}
  while(kickSeen.size>1000)kickSeen.delete(kickSeen.values().next().value);
  const diag=d.diagnostics||{};const count=Number(diag.totalStored)||0;
  const feedInfo=count?('✅ Passerelle accessible · '+count+' message(s) Kick stocké(s), dernier reçu '+new Date(diag.lastReceivedAt).toLocaleTimeString('fr-FR')):'⚠️ Passerelle accessible · aucun webhook Kick reçu pour le moment.';
  if($('#kiFeedInfo'))$('#kiFeedInfo').textContent=feedInfo;
  if((d.messages||[]).length)status('#liveStatus','Twitch + Kick · flux reçu','ok');
- }catch(e){console.warn('Kick feed:',e);if($('#kiFeedInfo'))$('#kiFeedInfo').textContent='❌ Lecture du flux Kick impossible : '+e.message;status('#liveStatus','Kick : erreur de lecture','bad')}
+ }catch(e){console.warn('Kick feed:',e);const reason=e.name==='AbortError'?'délai dépassé (10 s)':e.message;const target=worker.replace(/\/$/,'');if($('#kiFeedInfo'))$('#kiFeedInfo').textContent='❌ Lecture du flux Kick impossible : '+reason+' · Worker : '+target+' · Origine : '+location.origin;status('#liveStatus','Kick : erreur de lecture','bad')}
 }
 function startKickPolling(){if(kickPollTimer)clearInterval(kickPollTimer);kickAfter=0;kickSeen.clear();pollKick();kickPollTimer=setInterval(pollKick,2000)}
 function stopKickPolling(){if(kickPollTimer){clearInterval(kickPollTimer);kickPollTimer=null}}
