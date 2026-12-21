@@ -854,8 +854,8 @@ async function pollKick(){
  const endpoint=worker.replace(/\/$/,'')+'/kick/messages?after='+kickAfter;
  const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),10000);
  let r;try{r=await fetch(endpoint,{method:'GET',mode:'cors',cache:'no-store',signal:controller.signal})}finally{clearTimeout(timeout)}
- if(!r.ok)throw Error('Worker HTTP '+r.status);
- const d=await r.json();
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok)throw Error('Worker HTTP '+r.status+(d.error?': '+d.error:''));
  for(const item of d.messages||[]){if(kickSeen.has(item.id))continue;kickSeen.add(item.id);kickAfter=Math.max(kickAfter,Number(item.receivedAt)||0);const x=item.payload||{};addMessage('Kick',x.sender?.username||'Utilisateur Kick',x.content||'',new Date(x.created_at||item.receivedAt||Date.now()));}
  while(kickSeen.size>1000)kickSeen.delete(kickSeen.values().next().value);
  const diag=d.diagnostics||{};const count=Number(diag.totalStored)||0;
@@ -871,8 +871,12 @@ $("#startRead").onclick=()=>startTwitch().catch(e=>{status("#liveStatus","Erreur
 $("#chatSearch").addEventListener("input",filterChatFeed);$("#chatPlatformFilter").addEventListener("change",filterChatFeed);$("#chatKindFilter").addEventListener("change",filterChatFeed);
 $("#kiConnect").onclick=async()=>{try{const client=$("#kiClient").value.trim(),worker=$("#kiWorker").value.trim();if(!client||!worker)throw Error("Renseigne le Client ID Kick et l'URL du Worker.");const verifier=rand(32)+rand(32),state=rand(24),challenge=await sha(verifier),redirect=location.origin+location.pathname;sessionStorage.setItem("smk_ki_oauth",JSON.stringify({client,worker,verifier,state,redirect}));const q=new URLSearchParams({client_id:client,response_type:"code",redirect_uri:redirect,scope:"user:read events:subscribe chat:write",code_challenge:challenge,code_challenge_method:"S256",state});location.href="https://id.kick.com/oauth/authorize?"+q}catch(e){alert(e.message)}};
 async function activateKickChat(showAlert=false){
- const worker=sessionStorage.getItem("smk_ki_worker");
+ const worker=($('#kiWorker')?.value||sessionStorage.getItem("smk_ki_worker")||"").trim();
  if(!worker||!session.kiToken)return false;
+ sessionStorage.setItem("smk_ki_worker",worker);
+ // Reading existing webhook messages is independent from creating/checking a subscription.
+ // Start polling first so a temporary subscription API error cannot hide messages already stored.
+ startKickPolling();
  $("#kiSubscribe").disabled=true;
  status("#kiStatus","Activation du flux…","wait");
  try{
@@ -885,7 +889,6 @@ async function activateKickChat(showAlert=false){
   const who="@"+(channel.slug||$("#kiChannel").value.trim())+" (ID "+(channel.broadcaster_user_id||"inconnu")+")";
   $("#kiInfo").textContent=(d.alreadyPresent?"Abonnement déjà actif pour ":"Abonnement au chat activé pour ")+who+". "+(ids[0]?"Identifiant : "+ids[0]+". ":"")+"Le flux attend maintenant les messages du webhook."+(d.listing?.error?" Vérification de l’existant : "+d.listing.error:"");
   status("#kiStatus",d.alreadyPresent?"Chat Kick actif":"Chat Kick activé","ok");
-  startKickPolling();
   return true;
  }catch(e){
   $("#kiInfo").textContent="Activation du chat impossible : "+e.message;
