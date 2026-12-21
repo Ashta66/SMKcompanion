@@ -95,7 +95,7 @@ export default {
     if (url.pathname === "/sync" && (request.method === "GET" || request.method === "POST")) {
       if (!env.KICK_CHAT_KV) return json({ error: "Sync storage is not configured" }, 503, headers);
       const authorization = request.headers.get("Authorization") || "";
-      const match = authorization.match(/^Bearer\\s+([a-f0-9]{64})$/i);
+      const match = authorization.match(/^Bearer\s+([a-f0-9]{64})$/i);
       if (!match) return json({ error: "A valid private sync code is required." }, 401, headers);
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(match[1].toLowerCase()));
       const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
