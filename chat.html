@@ -360,8 +360,11 @@ function inventoryObserve(platform,user,text,time){
  const key=inventoryPlatformKey(platform),now=Date.now();
  const normalizeName=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
  const owner=key==="kick"?"ashta":"ashta66",sender=normalizeName(user);
- // Le pseudo Kick connecté peut être présenté comme Ashta ou Ashta66 selon le flux.
- const isOwner=key==="kick"?["ashta","ashta66"].includes(sender):sender===owner;
+ // Les messages personnels peuvent porter le pseudo du compte connecté ou son alias de jeu.
+ // Twitch fournit le login OAuth réel ; Kick peut exposer Ashta ou Ashta66.
+ const twitchLogin=normalizeName(session.twUser?.login||"");
+ const ownAliases=key==="kick"?["ashta","ashta66"]:["ashta66",twitchLogin].filter(Boolean);
+ const isOwner=ownAliases.includes(sender);
  // Twitch répond sous le compte de la chaîne ; Kick répond via le bot du jeu.
  const isKnownBot=key==="twitch"?sender==="yotoycarred":sender.includes("lebruitdesbot");
  const mentionsOwner=normalizeName(text).includes(owner)||key==="kick"&&normalizeName(text).includes("ashta66");
