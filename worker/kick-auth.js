@@ -165,21 +165,32 @@ export default {
     if (request.method === "GET" && url.pathname === "/kick/messages") {
       if (!env.KICK_CHAT_KV) return json({ error: "Chat storage is not configured" }, 503, headers);
       const after = Number(url.searchParams.get("after") || 0);
-      const listed = await env.KICK_CHAT_KV.list({ prefix: "msg:", limit: 1000 });
-      const items = await Promise.all(listed.keys.map(async entry => {
-        const value = await env.KICK_CHAT_KV.get(entry.name);
-        return value ? JSON.parse(value) : null;
-      }));
-      const validItems = items.filter(Boolean).sort((a,b) => a.receivedAt-b.receivedAt);
-      return json({
-        messages: validItems.filter(x => x.receivedAt > after),
-        diagnostics: {
-          storageConfigured: true,
-          totalStored: validItems.length,
-          lastReceivedAt: validItems.length ? validItems[validItems.length-1].receivedAt : null,
-          workerTime: Date.now()
-        }
-      }, 200, headers);
+      try {
+        const listed = await env.KICK_CHAT_KV.list({ prefix: "msg:", limit: 1000 });
+        const items = await Promise.all(listed.keys.map(async entry => {
+          const value = await env.KICK_CHAT_KV.get(entry.name);
+          if (!value) return null;
+          try { return JSON.parse(value); }
+          catch { console.log(JSON.stringify({ event: "kick_message_corrupt_record", key: entry.name })); return null; }
+        }));
+        const validItems = items.filter(Boolean).sort((a,b) => a.receivedAt-b.receivedAt);
+        return json({
+          messages: validItems.filter(x => Number(x.receivedAt) > after),
+          diagnostics: {
+            storageConfigured: true,
+            totalStored: validItems.length,
+            lastReceivedAt: validItems.length ? validItems[validItems.length-1].receivedAt : null,
+            workerTime: Date.now(),
+            origin: request.headers.get("Origin") || null
+          }
+        }, 200, headers);
+      } catch (error) {
+        console.log(JSON.stringify({ event: "kick_messages_read_error", message: String(error?.message || error) }));
+        return json({
+          error: "Unable to read Kick chat storage",
+          diagnostics: { storageConfigured: true, workerTime: Date.now() }
+        }, 500, headers);
+      }
     }
 
     if (request.method === "POST" && url.pathname === "/kick/send") {

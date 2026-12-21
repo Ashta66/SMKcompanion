@@ -312,6 +312,8 @@ const inventoryTimers={twitch:null,kick:null};
 const inventoryState={platform:"twitch",active:{twitch:null,kick:null},data:(()=>{try{const saved=JSON.parse(localStorage.getItem(inventoryKey)||"null");if(saved&&typeof saved==="object"&&!Array.isArray(saved))return {twitch:saved.twitch||null,kick:saved.kick||null};const legacy=JSON.parse(localStorage.getItem(inventoryLegacyKey)||"null");if(legacy){const key=String(legacy.platform||"").toLowerCase().includes("kick")?"kick":"twitch";return {twitch:key==="twitch"?legacy:null,kick:key==="kick"?legacy:null}}}catch{}return {twitch:null,kick:null}})()};
 function inventorySave(){try{localStorage.setItem(inventoryKey,JSON.stringify(inventoryState.data))}catch(e){$("#inventoryStatus").textContent="Stockage indisponible"}}
 function inventoryPlatformKey(platform){return String(platform||"").toLowerCase().includes("kick")?"kick":"twitch"}
+function normalizeChatIdentity(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"")}
+function isKnownGameBot(user){return ["yotoycarred","lebruitdesbot","lebruitdesbots"].includes(normalizeChatIdentity(user))}
 function inventoryStartCapture(platform,command,time=new Date()){
  const key=inventoryPlatformKey(platform),owner=key==="kick"?"ashta":"ashta66";
  const match=String(command||"").match(/(?:^|\s)(!sac|!inventaire|!mat[eé]riaux|!trukemons?)(?=\s|$)/i);
@@ -321,7 +323,7 @@ function inventoryStartCapture(platform,command,time=new Date()){
  return true;
 }
 function inventoryParse(raw){
- const entries=[],seen=new Set(),add=(name,amount)=>{name=String(name||"").trim().replace(/[•·:：]+$/,"");amount=String(amount||"").trim();const key=name.toLowerCase();if(name&&amount&&!seen.has(key)){seen.add(key);entries.push({name,amount})}};
+ const entries=[],seen=new Set(),add=(name,amount,type="")=>{name=String(name||"").trim().replace(/[•·:：]+$/,"");amount=String(amount||"").trim();const key=name.toLowerCase();if(name&&amount&&!seen.has(key)){seen.add(key);entries.push({name,amount,...(type?{type}:{})})}};
  const resources=["bois","bambou","pierre","pomme","pommes","charbon","plume","plumes","sel","maïs","mais","fraise","fraises","poisson grillé","salade"],creatures=["Pioch'ours","Braisillon","Carpédiem","Radisgrâce","Oreillouz","Caillouxe","Ronfloche"];
  for(const line of String(raw||"").split(/\n+/).map(x=>x.trim()).filter(Boolean)){
   for(const part of line.split(/\s*[·•]\s*/)){
@@ -329,9 +331,9 @@ function inventoryParse(raw){
    m=part.match(/([0-9]+)\s+objets?\s*\(([^)]{1,600})\)/i);
    if(m){add("Objets",m[1]);add("Détail des objets",m[2]);for(const token of m[2].split(/[,;]+/)){const name=token.replace(/^\s*(?:n[°o]\s*\d+\s*)/i,"").trim();if(name)add(name,"1")}}
    for(const name of resources){const re=new RegExp("([0-9][0-9 .,_]*)\\s+"+name+"(?=\\s|$)","i");m=part.match(re);if(m)add(name,m[1])}
-   m=part.match(/(?:🐾|Trukemons?\s*[:：])\s*(.+)$/i);
-   if(m){const list=m[1].replace(/\s*[·•].*$/,"").split(/[,;]+/).map(x=>x.trim()).filter(Boolean);if(list.length)add("Trukemons",list.join(", "));for(const name of list)add(name,"1")}
-   for(const name of creatures)if(part.toLowerCase().includes(name.toLowerCase()))add(name,"1");
+   m=part.match(/trukemons?\s*[:：-]?\s*(.+)$/i)||part.match(/🐾\s*(.+)$/i);
+   if(m){const list=m[1].replace(/^(?:voici|voilà|voila|ta collection|tes trukemons)\s*/i,"").replace(/^[\s:：-]+/,"").split(/[,;|/]+/).map(x=>x.trim()).filter(x=>x&&x.length<70);if(list.length){add("Trukemons",list.join(", "),"Trukemon");for(const name of list)add(name,"1","Trukemon")}}
+   for(const name of creatures)if(part.toLowerCase().includes(name.toLowerCase()))add(name,"1","Trukemon");
   }
   let m=line.match(/^(.{2,48}?)\s*[:：=–-]\s*([0-9][0-9 .,_]*)\s*(.*)$/);
   if(!m)m=line.match(/^(.{2,48}?)\s*[x×]\s*([0-9][0-9 .,_]*)$/);
@@ -348,7 +350,7 @@ function inventoryRender(){
  const active=inventoryState.active[inventoryState.platform];
  if(!data){box.innerHTML='<div class="event-empty">Aucun inventaire enregistré pour '+platformName+'. Tape <code>!sac</code>, <code>!inventaire</code> ou <code>!matériaux</code> dans ce chat.</div>';$("#inventoryStatus").textContent=active?"Réponse du bot attendue…":"En attente sur "+platformName;$("#inventoryMeta").textContent="Données locales · Twitch et Kick séparés";return}
  const entries=data.entries||[];
- if(entries.length){const icons={"GameFlouz":"🪙","Objets":"🎒","objets":"🎒","objet":"🎒","bois":"🪵","bambou":"🎋","pierre":"🪨","pommes":"🍎","pomme":"🍎","charbon":"⚫","plumes":"🪶","plume":"🪶","sel":"🧂","maïs":"🌽","mais":"🌽","fraises":"🍓","fraise":"🍓","poisson grillé":"🐟","salade":"🥗","Trukemons":"🐾","Détail des objets":"🧰"};const groups=[["💰 MONNAIE",e=>e.name==="GameFlouz"],["🌿 RESSOURCES",e=>["bois","bambou","pierre","pommes","pomme","charbon","plumes","plume","sel","maïs","mais","fraises","fraise","poisson grillé","salade"].includes(e.name.toLowerCase())],["🎒 OBJETS",e=>!["gameflouz","bois","bambou","pierre","pommes","pomme","charbon","plumes","plume","sel","maïs","mais","fraises","fraise","poisson grillé","salade"].includes(e.name.toLowerCase())&&!e.name.toLowerCase().includes("truk")&&!e.name.toLowerCase().startsWith("pioch")&&!["Braisillon","Carpédiem","Radisgrâce","Oreillouz","Caillouxe","Ronfloche"].includes(e.name)],["🐾 TRUKEMONS",e=>e.name.toLowerCase().includes("truk")||e.name.toLowerCase().startsWith("pioch")||["Braisillon","Carpédiem","Radisgrâce","Oreillouz","Caillouxe","Ronfloche"].includes(e.name)]];for(const [label,test] of groups){const selected=entries.filter(test);if(!selected.length)continue;const heading=document.createElement("div");heading.className="inventory-group";heading.textContent=label;box.append(heading);for(const entry of selected){const card=document.createElement("div");card.className="inventory-stat "+(label.includes("MONNAIE")?"inventory-money":label.includes("TRUKEMONS")?"inventory-creatures":label.includes("OBJETS")?"inventory-items":"");const name=document.createElement("b");name.textContent=(icons[entry.name]||"📦")+" "+entry.name;const amount=document.createElement("span");amount.textContent=entry.amount;const unit=document.createElement("small");unit.textContent=label.includes("TRUKEMONS")?"Collection repérée":label.includes("MONNAIE")?"GameFlouz disponibles":"Quantité";card.append(name,amount,unit);box.append(card)}}}
+ if(entries.length){const icons={"GameFlouz":"🪙","Objets":"🎒","objets":"🎒","objet":"🎒","bois":"🪵","bambou":"🎋","pierre":"🪨","pommes":"🍎","pomme":"🍎","charbon":"⚫","plumes":"🪶","plume":"🪶","sel":"🧂","maïs":"🌽","mais":"🌽","fraises":"🍓","fraise":"🍓","poisson grillé":"🐟","salade":"🥗","Trukemons":"🐾","Détail des objets":"🧰"};const groups=[["💰 MONNAIE",e=>e.name==="GameFlouz"],["🌿 RESSOURCES",e=>["bois","bambou","pierre","pommes","pomme","charbon","plumes","plume","sel","maïs","mais","fraises","fraise","poisson grillé","salade"].includes(e.name.toLowerCase())],["🎒 OBJETS",e=>e.type!=="Trukemon"&&!["gameflouz","bois","bambou","pierre","pommes","pomme","charbon","plumes","plume","sel","maïs","mais","fraises","fraise","poisson grillé","salade"].includes(e.name.toLowerCase())&&!e.name.toLowerCase().includes("truk")&&!e.name.toLowerCase().startsWith("pioch")&&!["Braisillon","Carpédiem","Radisgrâce","Oreillouz","Caillouxe","Ronfloche"].includes(e.name)],["🐾 TRUKEMONS",e=>e.type==="Trukemon"||e.name.toLowerCase().includes("truk")||e.name.toLowerCase().startsWith("pioch")||["Braisillon","Carpédiem","Radisgrâce","Oreillouz","Caillouxe","Ronfloche"].includes(e.name)]];for(const [label,test] of groups){const selected=entries.filter(test);if(!selected.length)continue;const heading=document.createElement("div");heading.className="inventory-group";heading.textContent=label;box.append(heading);for(const entry of selected){const card=document.createElement("div");card.className="inventory-stat "+(label.includes("MONNAIE")?"inventory-money":label.includes("TRUKEMONS")?"inventory-creatures":label.includes("OBJETS")?"inventory-items":"");const name=document.createElement("b");name.textContent=(icons[entry.name]||"📦")+" "+entry.name;const amount=document.createElement("span");amount.textContent=entry.amount;const unit=document.createElement("small");unit.textContent=label.includes("TRUKEMONS")?"Collection repérée":label.includes("MONNAIE")?"GameFlouz disponibles":"Quantité";card.append(name,amount,unit);box.append(card)}}}
  else{const p=document.createElement("div");p.className="event-empty";p.textContent="Réponse enregistrée. Les quantités n'ont pas pu être structurées automatiquement ; consulte les messages bruts ci-dessous.";box.append(p)}
  for(const line of data.raw||[]){const p=document.createElement("p");p.textContent=line;rawBox.append(p)}
  const historyBox=$("#inventoryHistory"),history=Array.isArray(data.history)?data.history:[];historyBox.innerHTML="<h3>Évolution depuis le relevé précédent</h3>";
@@ -368,7 +370,7 @@ function inventoryObserve(platform,user,text,time){
  // Twitch répond sous le compte de la chaîne ; Kick répond via le bot du jeu.
  // Le bot peut apparaître sous le compte de la chaîne ou sous le compte dédié,
  // quel que soit le réseau sur lequel la réponse est reçue.
- const isKnownBot=["yotoycarred","lebruitdesbot","lebruitdesbots"].includes(sender);
+ const isKnownBot=isKnownGameBot(user);
  const mentionsOwner=normalizeName(text).includes(owner)||key==="kick"&&normalizeName(text).includes("ashta66");
  const looksLikeInventory=/(inventaire|materiaux|gameflouz|trukemon|bois|bambou|pierre|charbon|plume|pomme|objet|ressource)/i.test(text)||/(?:^|\n)\s*(?:[0-9][0-9 .,_]*\s*[x×]?\s+.{2,}|.{2,}\s*[:：=–-]\s*[0-9])/m.test(text);
  const hasInventorySignature=/[0-9][0-9 .,_]*\s*GameFlouz/i.test(text)&&/\b[0-9]+\s+objets?\b/i.test(text);
@@ -440,8 +442,8 @@ function journalEntities(text){
  for(const [term,type] of journalTerms){const normalized=term.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();if(t.includes(normalized))out.push({name:term,type})}
  const obj=text.match(/\d+\s+objets?\s*\(([^)]{1,500})\)/i);
  if(obj)for(const m of obj[1].matchAll(/(?:n[°o]\s*\d+\s*)?([^,·]+)/gi)){const name=m[1].trim();if(name&&name.length<55&&!/^\d+$/.test(name))out.push({name,type:"Objet"})}
- const truks=text.match(/(?:🐾|trukemons?\s*[:：]?)([^.\n]{2,180})/i);
- if(truks)for(const name of truks[1].split(/[,·]/).map(x=>x.trim()).filter(x=>x&&x.length<45))out.push({name,type:"Trukemon"});
+ const truks=text.match(/trukemons?\s*[:：-]?\s*([^\n.]{2,240})/i)||text.match(/🐾\s*([^\n.]{2,240})/i);
+ if(truks)for(const name of truks[1].split(/[,;·•|/]/).map(x=>x.trim()).filter(x=>x&&x.length<70))out.push({name,type:"Trukemon"});
  return [...new Map(out.map(x=>[x.type+":"+x.name.toLowerCase(),x])).values()];
 }
 function journalSave(){try{localStorage.setItem(journalKey,JSON.stringify(journalState.items.slice(0,journalLimit)))}catch{$("#journalCount").textContent="Stockage local saturé"}}
@@ -605,7 +607,7 @@ conditionalRender();
 
 function analyse(platform,user,text){
  const t=text.toLowerCase(),signals=[];
- const isBot=/lebruitdesbot/i.test(user);
+ const isBot=isKnownGameBot(user);
  const matches=[...text.matchAll(/!([a-zà-ÿ0-9_]+)(?:\s+([a-zà-ÿ0-9_]+))?/gi)];
  const unique=new Set();
  for(const m of matches){
