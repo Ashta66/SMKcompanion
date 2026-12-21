@@ -298,21 +298,38 @@ function inventoryRender(){
  $("#inventoryMeta").textContent=platformName+" · "+(data.command||"!inventaire")+" · "+(data.at||"Date inconnue")+" · "+(data.raw||[]).length+" réponse(s)";
 }
 function inventoryObserve(platform,user,text,time){
- const key=inventoryPlatformKey(platform),isBot=/lebruitdesbot/i.test(user),now=Date.now();
- for(const k of ["twitch","kick"])if(inventoryState.active[k]&&now-inventoryState.active[k].startedAt>25000)inventoryState.active[k]=null;
- const commandMatch=!isBot&&text.match(/(?:^|\s)(!sac|!inventaire|!mat[eé]riaux)(?=\s|$)/i);
+ const key=inventoryPlatformKey(platform),now=Date.now(),sender=String(user||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+ const isKnownBot=/bruitdesbots?/.test(sender);
+ const looksLikeInventory=/(inventaire|materiaux|gameflouz|trukemon|bois|bambou|pierre|charbon|plume|pomme|objet|ressource)/i.test(text)||/(?:^|\n)\s*(?:[0-9][0-9 .,_]*\s*[x×]?\s+.{2,}|.{2,}\s*[:：=–-]\s*[0-9])/m.test(text);
+ for(const k of ["twitch","kick"]){
+  if(inventoryState.active[k]&&now-inventoryState.active[k].startedAt>25000){
+   inventoryState.active[k]=null;
+   if(inventoryState.platform===k)$("#inventoryStatus").textContent="Aucune réponse détectée après 25 s";
+  }
+ }
+ const commandMatch=!isKnownBot&&text.match(/(?:^|\s)(!sac|!inventaire|!mat[eé]riaux)(?=\s|$)/i);
  if(commandMatch){
   inventoryState.active[key]={platform:key,command:commandMatch[1].toLowerCase(),startedAt:now,raw:[],time:time.toLocaleString("fr-FR")};
-  if(inventoryState.platform===key)$("#inventoryStatus").textContent="Réponse "+inventoryState.active[key].command+" attendue…";
+  if(inventoryState.platform===key)$("#inventoryStatus").textContent="Commande détectée · attente de la réponse du bot (25 s)…";
   return;
  }
  const active=inventoryState.active[key];
- if(!isBot||!active||now-active.startedAt>25000||!text.trim())return;
- active.raw.push(text.slice(0,1200));
- const raw=active.raw.join("\n");
- const previous=inventoryState.data[key];inventoryState.data[key]={platform:key==="kick"?"Kick":"Twitch",command:active.command,at:new Date().toLocaleString("fr-FR"),raw:active.raw.slice(),entries:inventoryParse(raw),history:Array.isArray(previous?.history)?previous.history:[]};
- if(inventoryTimers[key])clearTimeout(inventoryTimers[key]);inventoryTimers[key]=setTimeout(()=>{const current=inventoryState.data[key];if(!current)return;const snapshot={at:current.at,command:current.command,entries:(current.entries||[]).map(x=>({...x}))};const list=Array.isArray(current.history)?current.history:[];if(!list.length||JSON.stringify(list[list.length-1].entries)!==JSON.stringify(snapshot.entries)){list.push(snapshot);current.history=list.slice(-30);inventorySave();if(inventoryState.platform===key)inventoryRender()}inventoryTimers[key]=null},3000);
- inventorySave();if(inventoryState.platform===key)inventoryRender();
+ if(!active||now-active.startedAt>25000||!text.trim())return;
+ if(!isKnownBot&&!looksLikeInventory)return;
+ active.raw.push((isKnownBot?"["+user+"] ":"")+text.slice(0,1200));
+ const raw=active.raw.join("\n"),previous=inventoryState.data[key];
+ inventoryState.data[key]={platform:key==="kick"?"Kick":"Twitch",command:active.command,at:new Date().toLocaleString("fr-FR"),raw:active.raw.slice(),entries:inventoryParse(raw),history:Array.isArray(previous?.history)?previous.history:[]};
+ if(inventoryTimers[key])clearTimeout(inventoryTimers[key]);
+ inventoryTimers[key]=setTimeout(()=>{
+  const current=inventoryState.data[key];if(!current)return;
+  const snapshot={at:current.at,command:current.command,entries:(current.entries||[]).map(x=>({...x}))},list=Array.isArray(current.history)?current.history:[];
+  if(!list.length||JSON.stringify(list[list.length-1].entries)!==JSON.stringify(snapshot.entries)){
+   list.push(snapshot);current.history=list.slice(-30);inventorySave();if(inventoryState.platform===key)inventoryRender();
+  }
+  inventoryTimers[key]=null;
+ },3000);
+ inventorySave();
+ if(inventoryState.platform===key){$("#inventoryStatus").textContent="Réponse reçue · inventaire mis à jour";inventoryRender()}
 }
 $("#inventoryTabTwitch").onclick=()=>{inventoryState.platform="twitch";inventoryRender()};
 $("#inventoryTabKick").onclick=()=>{inventoryState.platform="kick";inventoryRender()};
