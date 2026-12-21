@@ -129,6 +129,24 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 .monitoring-grid>.panel{margin:0;height:100%;min-width:0}
 .monitoring-grid .event-list{max-height:300px}
 @media(max-width:900px){.monitoring-grid{grid-template-columns:1fr}}
+
+/* Chat unifié : repères visuels Twitch/Kick et filtres */
+.chat-filters{display:grid;grid-template-columns:minmax(180px,1fr) minmax(150px,.55fr) minmax(180px,.7fr);gap:8px;margin:10px 0}
+.chat-filters input,.chat-filters select{min-width:0;width:100%;background:#101827;border:1px solid #3b465c;border-radius:9px;color:#f4f3fa;padding:10px}
+.msg{padding:10px 11px;margin:5px 0;border:1px solid #30384a;border-left:4px solid #8b78df;border-radius:10px;background:linear-gradient(110deg,#171b2a,#111722);overflow-wrap:anywhere}
+.msg-kick{border-left-color:#53c78a;background:linear-gradient(110deg,#14251f,#111722)}
+.msg-twitch{border-left-color:#a78bfa}
+.msg[data-important="true"]{border-top-color:#bd9852;border-right-color:#6f5930;background:linear-gradient(110deg,#302719,#171722)}
+.msg-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+.msg-head b{font-size:13px;color:#f4f1ff}
+.msg-head small{font-size:10px;font-weight:800;letter-spacing:.04em;color:#b9b3d2}
+.msg-kick .msg-head small{color:#8ce0b1}
+.msg-body{font-size:13px;line-height:1.45;color:#e5e5ee}
+.msg[hidden]{display:none}
+.inventory-stat{position:relative;overflow:hidden;border-color:#416b60;background:linear-gradient(145deg,#1d382d,#14231d);box-shadow:inset 0 1px 0 #ffffff0a}
+.inventory-stat b{font-size:11px;color:#b7f0cc}
+.inventory-stat span{font-variant-numeric:tabular-nums;color:#fff;font-size:21px}
+@media(max-width:700px){.chat-filters{grid-template-columns:1fr}.msg-head{align-items:flex-start;flex-direction:column;gap:2px}}
 </style></head><body>
 <header class="site-header"><div class="header-inner"><div><div class="brand">SMK COMPANION <span>／ YOTOYCARRED</span></div><h1>Le salon de discussion</h1><p>Deux plateformes, un seul espace de suivi.</p></div><a class="back" href="./index.html">← Compagnon</a></div></header>
 <main>
@@ -259,7 +277,8 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 </section>
 <section class="panel"><h2>Analyse automatique</h2><p id="analysis">Les messages seront classés ici : commandes, réponses du jeu, indices possibles et conversations ordinaires. Les déductions resteront des hypothèses tant qu'elles ne seront pas vérifiées.</p><div id="signals"></div></section>
 <section class="panel"><div class="row"><h2>Flux commun</h2><span id="liveStatus" class="status wait">En attente de connexion</span></div><p>Les messages Twitch apparaîtront ici dès que l'autorisation et l'abonnement EventSub auront réussi.</p>
-<div class="toolbar"><button class="primary" id="startRead" disabled>Démarrer la lecture Twitch</button><button id="stopRead">Arrêter</button><button id="clearFeed">Vider l'affichage</button></div>
+<div class="toolbar"><button class="primary" id="startRead" disabled>▶️ Démarrer Twitch</button><button id="stopRead">⏸️ Arrêter</button><button id="clearFeed">🧹 Vider l'affichage</button></div>
+<div class="chat-filters"><input id="chatSearch" type="search" placeholder="🔎 Rechercher un joueur, une commande…"><select id="chatPlatformFilter" aria-label="Filtrer par plateforme"><option value="all">🌐 Twitch + Kick</option><option value="Twitch">🟣 Twitch</option><option value="Kick">🟢 Kick</option></select><select id="chatKindFilter" aria-label="Filtrer par type"><option value="all">💬 Tous les messages</option><option value="important">⭐ Messages utiles / importants</option></select></div>
 <div class="feed" id="feed" aria-live="polite"><div class="empty">Aucun message reçu pour le moment.</div></div>
 </section>
 </main>
@@ -270,7 +289,8 @@ const session={twToken:sessionStorage.getItem("smk_tw_token"),twUser:null,ws:nul
 let seen=new Set();
 let twBroadcasterId=null;
 function status(id,text,kind=""){const e=$(id);e.textContent=text;e.className="status "+kind}
-function addMessage(platform,user,text,time=new Date()){const feed=$("#feed");if(feed.querySelector(".empty"))feed.innerHTML="";const d=document.createElement("div");d.className="msg";const top=document.createElement("div");const b=document.createElement("b");b.textContent=user;const sm=document.createElement("small");sm.textContent=" · "+platform+" · "+time.toLocaleTimeString("fr-FR");top.append(b,sm);const body=document.createElement("div");body.textContent=text;d.append(top,body);feed.append(d);feed.scrollTop=feed.scrollHeight;inventoryObserve(platform,user,text,time);analyse(platform,user,text);detectBarbeNoire(platform,user,text)}
+function filterChatFeed(){const q=($("#chatSearch")?.value||"").trim().toLowerCase(),platform=$("#chatPlatformFilter")?.value||"all",kind=$("#chatKindFilter")?.value||"all";for(const item of $("#feed").querySelectorAll(".msg")){const matchText=!q||item.textContent.toLowerCase().includes(q),matchPlatform=platform==="all"||item.dataset.platform===platform,matchKind=kind==="all"||kind==="important"&&item.dataset.important==="true";item.hidden=!(matchText&&matchPlatform&&matchKind)}}
+function addMessage(platform,user,text,time=new Date()){const feed=$("#feed");if(feed.querySelector(".empty"))feed.innerHTML="";const d=document.createElement("div");d.className="msg "+(platform==="Kick"?"msg-kick":"msg-twitch");d.dataset.platform=platform;d.dataset.important=String(!!eventClassify(text)||/barbe\\s*noire|danger|attaque imminente|evenement rare/i.test(text));const top=document.createElement("div");top.className="msg-head";const b=document.createElement("b");b.textContent=user;const sm=document.createElement("small");sm.textContent=(platform==="Kick"?"🟢 KICK":"🟣 TWITCH")+" · "+time.toLocaleTimeString("fr-FR");top.append(b,sm);const body=document.createElement("div");body.className="msg-body";body.textContent=text;d.append(top,body);feed.append(d);filterChatFeed();feed.scrollTop=feed.scrollHeight;inventoryObserve(platform,user,text,time);analyse(platform,user,text);detectBarbeNoire(platform,user,text)}
 
 const inventoryKey="smk_player_inventories_v2";
 const inventoryLegacyKey="smk_player_inventory_v1";
@@ -305,7 +325,7 @@ function inventoryRender(){
  const active=inventoryState.active[inventoryState.platform];
  if(!data){box.innerHTML='<div class="event-empty">Aucun inventaire enregistré pour '+platformName+'. Tape <code>!sac</code>, <code>!inventaire</code> ou <code>!matériaux</code> dans ce chat.</div>';$("#inventoryStatus").textContent=active?"Réponse du bot attendue…":"En attente sur "+platformName;$("#inventoryMeta").textContent="Données locales · Twitch et Kick séparés";return}
  const entries=data.entries||[];
- if(entries.length){for(const entry of entries){const card=document.createElement("div");card.className="inventory-stat";const name=document.createElement("b");name.textContent=entry.name;const amount=document.createElement("span");amount.textContent=entry.amount;card.append(name,amount);box.append(card)}}
+ if(entries.length){for(const entry of entries){const card=document.createElement("div");card.className="inventory-stat";const icons={"GameFlouz":"🪙","objets":"🎒","objet":"🎒","bois":"🪵","bambou":"🎋","pierre":"🪨","pommes":"🍎","pomme":"🍎","charbon":"⚫","plumes":"🪶","sel":"🧂","maïs":"🌽","mais":"🌽","fraises":"🍓","fraise":"🍓","poisson grillé":"🐟","salade":"🥗","Trukemons":"🐾","Détail des objets":"🧰"};const name=document.createElement("b");name.textContent=(icons[entry.name]||"📦")+" "+entry.name;const amount=document.createElement("span");amount.textContent=entry.amount;card.append(name,amount);box.append(card)}}
  else{const p=document.createElement("div");p.className="event-empty";p.textContent="Réponse enregistrée. Les quantités n'ont pas pu être structurées automatiquement ; consulte les messages bruts ci-dessous.";box.append(p)}
  for(const line of data.raw||[]){const p=document.createElement("p");p.textContent=line;rawBox.append(p)}
  const historyBox=$("#inventoryHistory"),history=Array.isArray(data.history)?data.history:[];historyBox.innerHTML="<h3>Évolution depuis le relevé précédent</h3>";
@@ -316,10 +336,12 @@ function inventoryRender(){
 function inventoryObserve(platform,user,text,time){
  const key=inventoryPlatformKey(platform),now=Date.now();
  const normalizeName=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
- const owner=key==="kick"?"ashta":"ashta66",sender=normalizeName(user),isOwner=sender===owner;
- // Twitch inventory replies are emitted under the channel account; Kick uses the game bot account.
+ const owner=key==="kick"?"ashta":"ashta66",sender=normalizeName(user);
+ // Le pseudo Kick connecté peut être présenté comme Ashta ou Ashta66 selon le flux.
+ const isOwner=key==="kick"?["ashta","ashta66"].includes(sender):sender===owner;
+ // Twitch répond sous le compte de la chaîne ; Kick répond via le bot du jeu.
  const isKnownBot=key==="twitch"?sender==="yotoycarred":sender==="lebruitdesbot"||sender==="lebruitdesbots";
- const mentionsOwner=normalizeName(text).includes(owner);
+ const mentionsOwner=normalizeName(text).includes(owner)||key==="kick"&&normalizeName(text).includes("ashta66");
  const looksLikeInventory=/(inventaire|materiaux|gameflouz|trukemon|bois|bambou|pierre|charbon|plume|pomme|objet|ressource)/i.test(text)||/(?:^|\n)\s*(?:[0-9][0-9 .,_]*\s*[x×]?\s+.{2,}|.{2,}\s*[:：=–-]\s*[0-9])/m.test(text);
  for(const k of ["twitch","kick"]){
   if(inventoryState.active[k]&&now-inventoryState.active[k].startedAt>45000){
@@ -337,7 +359,9 @@ function inventoryObserve(platform,user,text,time){
  if(!active||now-active.startedAt>45000||!text.trim())return;
  // A reply is accepted only if it comes from the game bot AND explicitly names
  // the account that requested the inventory. This prevents saving another player's bag.
- if(!isKnownBot||!mentionsOwner||!looksLikeInventory)return;
+ // La commande Kick vient d'être observée depuis le compte du joueur : dans cette
+ // fenêtre dédiée, le bot peut répondre sans répéter le @pseudo. Twitch garde le contrôle strict.
+ if(!isKnownBot||!looksLikeInventory||(key==="twitch"&&!mentionsOwner))return;
  active.raw.push(text.slice(0,1200));
  const raw=active.raw.join("\n"),previous=inventoryState.data[key];
  inventoryState.data[key]={platform:key==="kick"?"Kick":"Twitch",owner:key==="kick"?"Ashta":"Ashta66",command:active.command,at:new Date().toLocaleString("fr-FR"),raw:active.raw.slice(),entries:inventoryParse(raw),history:Array.isArray(previous?.history)?previous.history:[]};
@@ -712,6 +736,7 @@ function startKickPolling(){if(kickPollTimer)clearInterval(kickPollTimer);kickAf
 function stopKickPolling(){if(kickPollTimer){clearInterval(kickPollTimer);kickPollTimer=null}}
 function stopTwitch(){if(session.ws){session.ws.close();session.ws=null}status("#liveStatus","Flux arrêté","wait")}
 $("#startRead").onclick=()=>startTwitch().catch(e=>{status("#liveStatus","Erreur de connexion","bad");alert(e.message)});$("#stopRead").onclick=()=>{stopTwitch();stopKickPolling()};$("#clearFeed").onclick=()=>{$("#feed").innerHTML='<div class="empty">Affichage vidé.</div>';$("#signals").innerHTML=""};
+$("#chatSearch").addEventListener("input",filterChatFeed);$("#chatPlatformFilter").addEventListener("change",filterChatFeed);$("#chatKindFilter").addEventListener("change",filterChatFeed);
 $("#kiConnect").onclick=async()=>{try{const client=$("#kiClient").value.trim(),worker=$("#kiWorker").value.trim();if(!client||!worker)throw Error("Renseigne le Client ID Kick et l'URL du Worker.");const verifier=rand(32)+rand(32),state=rand(24),challenge=await sha(verifier),redirect=location.origin+location.pathname;sessionStorage.setItem("smk_ki_oauth",JSON.stringify({client,worker,verifier,state,redirect}));const q=new URLSearchParams({client_id:client,response_type:"code",redirect_uri:redirect,scope:"user:read events:subscribe chat:write",code_challenge:challenge,code_challenge_method:"S256",state});location.href="https://id.kick.com/oauth/authorize?"+q}catch(e){alert(e.message)}};
 async function kickCallback(){const u=new URL(location.href),code=u.searchParams.get("code"),state=u.searchParams.get("state");if(!code)return;const saved=JSON.parse(sessionStorage.getItem("smk_ki_oauth")||"null");history.replaceState({},"",location.pathname);if(!saved||state!==saved.state)throw Error("État OAuth Kick invalide. Relance la connexion depuis cette page.");let r;try{r=await fetch((saved.worker||"https://smk-kick-auth.ashta66.workers.dev").replace(/\/$/,"")+"/kick/token",{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8","Accept":"application/json"},body:JSON.stringify({code,client_id:saved.client,redirect_uri:saved.redirect,code_verifier:saved.verifier})})}catch(e){throw Error("Connexion au Worker Cloudflare impossible. Vérifie que l’URL du Worker est https://smk-kick-auth.ashta66.workers.dev puis réessaie. Détail : "+(e.message||e))}const d=await r.json();if(!r.ok)throw Error(d.error||"Échange OAuth Kick impossible.");session.kiToken=d.access_token;sessionStorage.setItem("smk_ki_token",d.access_token);sessionStorage.setItem("smk_ki_worker",saved.worker);sessionStorage.removeItem("smk_ki_oauth");status("#kiStatus","Compte Kick lié","ok");$("#kiSubscribe").disabled=false;$("#kiInfo").textContent="Compte autorisé. Le flux Kick démarrera après configuration du Worker.";startKickPolling()}
 $("#kiSubscribe").onclick=async()=>{try{const worker=sessionStorage.getItem("smk_ki_worker");if(!worker||!session.kiToken)throw Error("Lie d'abord ton compte Kick.");$("#kiSubscribe").disabled=true;const r=await fetch(worker.replace(/\/$/,"")+"/kick/subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({channel_slug:$("#kiChannel").value.trim()})});const d=await r.json();if(!r.ok)throw Error(d.error||"Abonnement Kick impossible.");const channel=d.channel||{},ids=d.subscriptionIds||[];const who="@"+(channel.slug||$("#kiChannel").value.trim())+" (ID "+(channel.broadcaster_user_id||"inconnu")+")";if(d.accepted){if(channel.broadcaster_user_id)sessionStorage.setItem("smk_ki_broadcaster_id",String(channel.broadcaster_user_id));$("#kiInfo").textContent=(d.alreadyPresent?"Abonnement déjà présent dans la liste Kick pour ":"Demande d’abonnement acceptée par Kick pour ")+who+". "+(ids[0]?"Identifiant : "+ids[0]+". ":"")+"La réception réelle reste à confirmer par l’arrivée d’un webhook. "+(d.listing?.error||"");status("#kiStatus",d.alreadyPresent?"Abonnement détecté":"Demande acceptée","wait");startKickPolling()}else{throw Error("Kick n’a pas confirmé la demande d’abonnement.")}}catch(e){$("#kiInfo").textContent=e.message;status("#kiStatus","Erreur d'abonnement","bad");alert(e.message)}finally{$("#kiSubscribe").disabled=!session.kiToken}};
