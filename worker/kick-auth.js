@@ -91,6 +91,31 @@ export default {
 
     if (origin !== allowed) return new Response("Origin not allowed", { status: 403 });
     if (request.method === "OPTIONS") return new Response(null, { headers });
+    // Private SMK Companion backup sync. Access is protected by a random client-held key.
+    if (url.pathname === "/sync" && (request.method === "GET" || request.method === "POST")) {
+      if (!env.KICK_CHAT_KV) return json({ error: "Sync storage is not configured" }, 503, headers);
+      const authorization = request.headers.get("Authorization") || "";
+      const match = authorization.match(/^Bearer\\s+([a-f0-9]{64})$/i);
+      if (!match) return json({ error: "A valid private sync code is required." }, 401, headers);
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(match[1].toLowerCase()));
+      const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+      const key = "sync:" + hash;
+      if (request.method === "GET") {
+        const saved = await env.KICK_CHAT_KV.get(key);
+        return json({ ok: true, backup: saved ? JSON.parse(saved) : null }, 200, headers);
+      }
+      const raw = await request.text();
+      if (raw.length > 5 * 1024 * 1024) return json({ error: "Backup too large (5 MiB maximum)." }, 413, headers);
+      let input;
+      try { input = JSON.parse(raw); } catch { return json({ error: "Invalid JSON backup." }, 400, headers); }
+      const backup = input?.backup;
+      if (!backup || backup.format !== "SMKcompanion-backup-v1" || !backup.data || typeof backup.data !== "object" || Array.isArray(backup.data)) {
+        return json({ error: "Invalid SMK Companion backup format." }, 400, headers);
+      }
+      await env.KICK_CHAT_KV.put(key, JSON.stringify(backup));
+      return json({ ok: true, updatedAt: backup.updatedAt }, 200, headers);
+    }
+
     if (request.method === "GET" && url.pathname === "/kick/messages") {
       if (!env.KICK_CHAT_KV) return json({ error: "Chat storage is not configured" }, 503, headers);
       const after = Number(url.searchParams.get("after") || 0);
