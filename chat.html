@@ -287,14 +287,15 @@ function inventoryRender(){
  $("#inventoryMeta").textContent=(data.platform||"Plateforme inconnue")+" · "+(data.at||"Date inconnue")+" · "+(data.raw||[]).length+" réponse(s) conservée(s)";
 }
 function inventoryObserve(platform,user,text,time){
- const isBot=/lebruitdesbot/i.test(user);
+ const isBot=/lebruitdesbot/i.test(user),now=Date.now();
+ if(inventoryState.active&&now-inventoryState.active.startedAt>25000){inventoryState.active=null;inventoryRender()}
  if(!isBot && /(?:^|\s)!inventaire(?:\s|$)/i.test(text)){
-  inventoryState.active={platform,startedAt:Date.now(),raw:[],time:time.toLocaleString("fr-FR")};
+  inventoryState.active={platform,startedAt:now,raw:[],time:time.toLocaleString("fr-FR")};
   $("#inventoryStatus").textContent="En attente de la réponse du bot…";
   return;
  }
  const active=inventoryState.active;
- if(!isBot||!active||active.platform!==platform||Date.now()-active.startedAt>25000)return;
+ if(!isBot||!active||active.platform!==platform)return;
  if(!text.trim())return;
  active.raw.push(text.slice(0,1200));
  const raw=active.raw.join("\n");
@@ -327,7 +328,7 @@ function eventRender(){
  const filtered=eventState.items.filter(x=>(platform==="all"||x.platform===platform)&&(!q||[x.title,x.platform,x.user,x.text].join(" ").toLowerCase().includes(q)));
  $("#eventCount").textContent=filtered.length+" / "+eventState.items.length+" événement(s)";
  if(!filtered.length){list.innerHTML='<div class="event-empty">Aucun événement ne correspond à ces filtres.</div>';return}
- for(const item of filtered){const row=document.createElement("article");row.className="event-item";const time=document.createElement("div");time.className="event-time";time.textContent=item.time;const body=document.createElement("div");const title=document.createElement("b");title.textContent=item.title+" · "+item.platform;const detail=document.createElement("p");detail.textContent=item.user+" : "+item.text;body.append(title,detail);row.append(time,body);list.append(row)}
+ for(const item of filtered){const row=document.createElement("article");row.className="event-item";const time=document.createElement("div");time.className="event-time";time.textContent=item.time;const body=document.createElement("div");const title=document.createElement("b");title.textContent=item.title+" · "+item.platform;const detail=document.createElement("p");detail.textContent=item.user+" : "+item.text+((item.repeatCount||1)>1?" · répété "+item.repeatCount+" fois":"");body.append(title,detail);row.append(time,body);list.append(row)}
 }
 function eventBeep(){if(!eventState.sound||!eventState.audio||eventState.audio.state!=="running")return;const ctx=eventState.audio,osc=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime;osc.type="sine";osc.frequency.setValueAtTime(880,now);osc.frequency.setValueAtTime(660,now+.13);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.09,now+.025);gain.gain.exponentialRampToValueAtTime(.0001,now+.3);osc.connect(gain);gain.connect(ctx.destination);osc.start(now);osc.stop(now+.32)}
 function eventNotify(title,platform,user,text){const normalized=text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();const now=Date.now();const duplicate=eventState.items.find(x=>x.platform===platform&&x.title===title&&x.user===user&&x.normalized===normalized&&now-(x.timestamp||0)<90000);if(duplicate){duplicate.repeatCount=(duplicate.repeatCount||1)+1;duplicate.lastSeen=new Date(now).toLocaleTimeString("fr-FR");eventSave();eventRender();return}const urgent=title==="Barbe Noire"||title==="Événement important";const item={id:now+"-"+Math.random().toString(36).slice(2,7),timestamp:now,time:new Date(now).toLocaleString("fr-FR"),title,platform,user,text:text.slice(0,260),normalized,priority:urgent?"urgent":/Aide du jeu|Recette \/ fabrication/.test(title)?"info":"normal",repeatCount:1};eventState.items.unshift(item);eventState.items=eventState.items.slice(0,100);eventSave();eventRender();if(item.priority==="info")return;$("#eventToastTitle").textContent=(urgent?"⚠ ":"")+title+" · "+platform;$("#eventToastText").textContent=user+" : "+text.slice(0,180);const toast=$("#eventToast");toast.classList.add("visible");if(eventState.toastTimer)clearTimeout(eventState.toastTimer);eventState.toastTimer=setTimeout(()=>toast.classList.remove("visible"),6500);eventBeep()}
