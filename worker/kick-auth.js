@@ -109,7 +109,7 @@ export default {
       if (!/^Bearer\s+\S+$/i.test(authorization)) return json({ error: "A Kick user access token is required." }, 401, headers);
       const broadcasterId = Number(input.broadcaster_user_id);
       const content = typeof input.content === "string" ? input.content.trim() : "";
-      if (!Number.isSafeInteger(broadcasterId) || broadcasterId <= 0 || !/^!(buisson|cueillir|recolter|pecher|traire|miner|dodo|danse|jesus)$/i.test(content)) return json({ error: "Invalid harvest command or broadcaster ID." }, 400, headers);
+      if (!Number.isSafeInteger(broadcasterId) || broadcasterId <= 0 || !/^!(buisson|cueillir|recolter|pecher|traire|miner|dodo|danse|jesus|sac|inventaire|mat[eé]riaux|trukemons?)$/i.test(content)) return json({ error: "Invalid harvest command or broadcaster ID." }, 400, headers);
       try {
         const upstream = await fetch("https://api.kick.com/public/v1/chat", {
           method: "POST",
