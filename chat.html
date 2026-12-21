@@ -435,7 +435,7 @@ function inventoryObserve(platform,user,text,time){
  const creatureNames=["Pioch'ours","Braisillon","Carpédiem","Radisgrâce","Oreillouz","Caillouxe","Ronfloche"];
  const looksLikeTrukemons=/trukemons?/i.test(text)||creatureNames.some(name=>normalizeName(text).includes(normalizeName(name)));
  for(const k of ["twitch","kick"]){
-  if(inventoryState.active[k]&&now-inventoryState.active[k].startedAt>45000){
+  if(inventoryState.active[k]&&now-inventoryState.active[k].startedAt>90000){
    inventoryState.active[k]=null;
    if(inventoryState.platform===k)$("#inventoryStatus").textContent="Aucune réponse personnelle détectée après 45 s";
   }
@@ -447,7 +447,7 @@ function inventoryObserve(platform,user,text,time){
  let active=inventoryState.active[key];
  if(!active&&hasInventorySignature){inventoryStartCapture(key,"!inventaire",time);active=inventoryState.active[key]}
  if(!active&&isKnownBot&&looksLikeTrukemons){inventoryStartCapture(key,"!trukemons",time);active=inventoryState.active[key]}
- if(!active||now-active.startedAt>45000||!text.trim())return;
+ if(!active||now-active.startedAt>90000||!text.trim())return;
  // Le bot peut répondre sans mentionner le joueur ; une liste de Trukemons
  // est recevable même si elle ne contient ni GameFlouz ni le mot inventaire.
  const isTrukemonRequest=/!trukemons?/i.test(active.command);
@@ -464,10 +464,10 @@ function inventoryObserve(platform,user,text,time){
    list.push(snapshot);current.history=list.slice(-30);inventorySave();if(inventoryState.platform===key)inventoryRender();
   }
   inventoryTimers[key]=null;
-  // La capture se clôt après 8 s sans nouveau message du bot.
+  // La capture se clôt après 15 s sans nouveau message du bot.
   if(inventoryState.active[key]===active)inventoryState.active[key]=null;
   if(inventoryState.platform===key)inventoryRender();
- },8000);
+ },15000);
  inventorySave();
  if(inventoryState.platform===key){$("#inventoryStatus").textContent="Inventaire personnel reçu pour "+(key==="kick"?"Ashta":"Ashta66");inventoryRender()}
 }
