@@ -255,27 +255,32 @@ export default {
           return json({ error: "Kick did not return a broadcaster ID for channel @" + slug + ".", details: channelPayload }, 404, headers);
         }
 
-        // Try to detect an existing subscription before creating another one.
-        let existing = [];
-        let listCheck = { checked: false, error: null };
-        try {
+        // Read and normalize the subscription list. Kick has recently returned HTTP 200
+        // for some chat subscriptions that never appear in GET; do not treat POST alone as proof.
+        const listSubscriptions = async () => {
           const listUrl = new URL("https://api.kick.com/public/v1/events/subscriptions");
           listUrl.searchParams.set("broadcaster_user_id", String(broadcasterId));
-          const listResponse = await fetch(listUrl, {
+          const response = await fetch(listUrl, {
             headers: { "Authorization": "Bearer " + appToken, "Accept": "application/json" }
           });
-          const listPayload = await listResponse.json().catch(() => ({}));
-          if (listResponse.ok) {
-            listCheck.checked = true;
-            existing = Array.isArray(listPayload.data) ? listPayload.data.filter(item =>
-              Number(item.broadcaster_user_id) === Number(broadcasterId) &&
-              (item.event === "chat.message.sent" || item.name === "chat.message.sent") &&
-              Number(item.version) === 1 &&
-              (!item.method || item.method === "webhook")
-            ) : [];
-          } else {
-            listCheck.error = "Subscription listing returned HTTP " + listResponse.status + ".";
-          }
+          const payload = await response.json().catch(() => ({}));
+          const rows = Array.isArray(payload.data) ? payload.data :
+            Array.isArray(payload.data?.data) ? payload.data.data : [];
+          const matches = rows.filter(item =>
+            Number(item.broadcaster_user_id ?? item.broadcaster?.user_id) === Number(broadcasterId) &&
+            (item.event === "chat.message.sent" || item.name === "chat.message.sent" || item.event_type === "chat.message.sent") &&
+            Number(item.version) === 1 &&
+            (!item.method || String(item.method).toLowerCase() === "webhook")
+          );
+          return { ok: response.ok, status: response.status, matches, rowCount: rows.length, error: response.ok ? null : "HTTP " + response.status };
+        };
+
+        let listCheck = { checked: false, error: null, status: null, rowCount: null };
+        let existing = [];
+        try {
+          const check = await listSubscriptions();
+          listCheck = { checked: check.ok, error: check.error, status: check.status, rowCount: check.rowCount };
+          existing = check.matches;
         } catch {
           listCheck.error = "Subscription listing could not be reached.";
         }
@@ -297,9 +302,45 @@ export default {
             return json({
               error: subscriptionPayload.message || "Kick subscription failed.",
               details: subscriptionPayload,
-              channel: { slug, broadcaster_user_id: broadcasterId, name: channel?.slug || slug }
+              channel: { slug, broadcaster_user_id: broadcasterId, name: channel?.slug || slug },
+              diagnostics: { createStatus: subscribeResponse.status, listing: listCheck }
             }, subscribeResponse.status, headers);
           }
+
+          // Kick has a documented/reported failure mode where POST returns 200 and
+          // an ID, but the subscription is absent from GET and no webhook is delivered.
+          // Recheck with bounded backoff; never label this state as activated.
+          let verified = [];
+          const verification = [];
+          for (const delay of [1000, 3000, 7000]) {
+            await new Promise(resolve => setTimeout(resolve, delay));
+            try {
+              const check = await listSubscriptions();
+              verification.push({ status: check.status, rowCount: check.rowCount, matching: check.matches.length });
+              if (check.matches.length) {
+                verified = check.matches;
+                break;
+              }
+            } catch {
+              verification.push({ status: null, error: "listing unavailable" });
+            }
+          }
+          if (!verified.length) {
+            return json({
+              ok: true,
+              accepted: false,
+              error: "Kick a répondu positivement à la création, mais l'abonnement chat n'apparaît pas dans la liste officielle. Aucun webhook ne peut être considéré comme actif.",
+              channel: { slug, broadcaster_user_id: broadcasterId, name: channel?.slug || slug },
+              subscription: subscriptionPayload,
+              diagnostics: {
+                createStatus: subscribeResponse.status,
+                listingBeforeCreate: listCheck,
+                verification,
+                likelyCause: "Kick API subscription persistence/listing issue or app-level restriction"
+              }
+            }, 200, headers);
+          }
+          existing = verified;
         }
 
         const returnedIds = [];
@@ -315,12 +356,13 @@ export default {
         return json({
           ok: true,
           accepted: true,
+          verified: true,
           alreadyPresent,
           channel: { slug, broadcaster_user_id: broadcasterId, name: channel?.slug || slug },
           subscriptionIds: [...new Set(returnedIds)],
           listing: listCheck,
           subscription: subscriptionPayload,
-          note: "A successful POST means Kick accepted the request; webhook delivery must still be observed independently."
+          note: "Kick subscription is present in the official subscription listing. Webhook delivery is still monitored independently."
         }, 200, headers);
       } catch (error) {
         return json({ error: "Could not complete Kick app subscription.", details: String(error?.message || error) }, 502, headers);
