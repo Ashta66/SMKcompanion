@@ -75,24 +75,47 @@ export default {
       if (!env.KICK_CHAT_KV) return json({ error: "Chat storage is not configured" }, 503);
       const rawBody = await request.text();
       if (rawBody.length > 256000) return json({ error: "Payload too large" }, 413);
-      let valid = false;
-      try { valid = await verifyKick(request, rawBody); } catch { valid = false; }
-      if (!valid) return json({ error: "Invalid webhook signature or timestamp" }, 401);
-      const id = request.headers.get("Kick-Event-Message-Id");
       const type = request.headers.get("Kick-Event-Type") || "";
-      if (type !== "chat.message.sent") return json({ ok: true, ignored: true });
+      let payload = {};
+      try { payload = JSON.parse(rawBody); } catch {}
+      // Some Kick webhook setups issue a callback challenge when the URL is registered.
+      // Echo only that explicit challenge event; it contains no chat data.
+      if (type === "webhook_callback_verification" && typeof payload.challenge === "string") {
+        console.log(JSON.stringify({ event: "kick_webhook_challenge", at: new Date().toISOString() }));
+        return new Response(payload.challenge, { status: 200, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+      }
+      let valid = false;
+      try { valid = await verifyKick(request, rawBody); } catch (error) {
+        console.log(JSON.stringify({ event: "kick_webhook_verify_error", type, message: String(error?.message || error) }));
+      }
+      if (!valid) {
+        console.log(JSON.stringify({ event: "kick_webhook_rejected", type, hasMessageId: Boolean(request.headers.get("Kick-Event-Message-Id")), hasSignature: Boolean(request.headers.get("Kick-Event-Signature")) }));
+        return json({ error: "Invalid webhook signature or timestamp" }, 401);
+      }
+      const id = request.headers.get("Kick-Event-Message-Id");
+      if (type !== "chat.message.sent") {
+        console.log(JSON.stringify({ event: "kick_webhook_ignored", type }));
+        return json({ ok: true, ignored: true });
+      }
       const duplicate = await env.KICK_CHAT_KV.get("seen:" + id);
       if (duplicate) return json({ ok: true, duplicate: true });
-      let payload;
-      try { payload = JSON.parse(rawBody); } catch { return json({ error: "Invalid JSON" }, 400); }
-      if (!payload || typeof payload !== "object" || !payload.message_id || !payload.sender || typeof payload.sender.username !== "string" || typeof payload.content !== "string") return json({ error: "Unexpected chat payload" }, 400);
+      const message = payload?.message && typeof payload.message === "object" ? payload.message : payload;
+      const sender = message?.sender || payload?.sender;
+      const content = typeof message?.content === "string" ? message.content : payload?.content;
+      const messageId = message?.message_id || payload?.message_id || id;
+      if (!payload || typeof payload !== "object" || !sender || typeof sender.username !== "string" || typeof content !== "string") {
+        console.log(JSON.stringify({ event: "kick_webhook_bad_payload", type, keys: Object.keys(payload || {}) }));
+        return json({ error: "Unexpected chat payload" }, 400);
+      }
+      const normalizedPayload = { ...payload, message_id: messageId, sender, content };
       const item = {
         id,
         receivedAt: Date.now(),
         platform: "Kick",
         eventType: type,
-        payload
+        payload: normalizedPayload
       };
+      console.log(JSON.stringify({ event: "kick_chat_stored", id, sender: sender.username, at: new Date(item.receivedAt).toISOString() }));
       const key = "msg:" + String(item.receivedAt).padStart(13, "0") + ":" + id;
       await env.KICK_CHAT_KV.put("seen:" + id, "1", { expirationTtl: 600 });
       await env.KICK_CHAT_KV.put(key, JSON.stringify(item), { expirationTtl: 3600 });
@@ -139,7 +162,16 @@ export default {
         const value = await env.KICK_CHAT_KV.get(entry.name);
         return value ? JSON.parse(value) : null;
       }));
-      return json({ messages: items.filter(x => x && x.receivedAt > after).sort((a,b) => a.receivedAt-b.receivedAt) }, 200, headers);
+      const validItems = items.filter(Boolean).sort((a,b) => a.receivedAt-b.receivedAt);
+      return json({
+        messages: validItems.filter(x => x.receivedAt > after),
+        diagnostics: {
+          storageConfigured: true,
+          totalStored: validItems.length,
+          lastReceivedAt: validItems.length ? validItems[validItems.length-1].receivedAt : null,
+          workerTime: Date.now()
+        }
+      }, 200, headers);
     }
 
     if (request.method === "POST" && url.pathname === "/kick/send") {
