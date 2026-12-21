@@ -562,7 +562,7 @@ async function sendChatCommand(command,target){
   const broadcasterId=sessionStorage.getItem("smk_ki_broadcaster_id");if(!broadcasterId)throw Error("Identifiant de la chaîne Kick manquant : réactive la réception du chat.");
   const worker=sessionStorage.getItem("smk_ki_worker");if(!worker)throw Error("Passerelle Kick indisponible.");
   const r=await fetch(worker.replace(new RegExp("/$"),"")+"/kick/send",{method:"POST",headers:{Authorization:"Bearer "+session.kiToken,"Content-Type":"application/json"},body:JSON.stringify({broadcaster_user_id:Number(broadcasterId),content:command})});
-  const d=await r.json().catch(()=>({}));if(!r.ok||d.is_sent===false)throw Error("Kick : "+(d.message||"envoi refusé (vérifie chat:write)."));return "Kick";
+  const d=await r.json().catch(()=>({}));if(!r.ok||d.is_sent===false)throw Error("Kick : "+(d.error||d.message||d.details?.message||"envoi refusé (vérifie chat:write et les autorisations du Worker)."));return "Kick";
  }
  throw Error("Plateforme inconnue.");
 }
