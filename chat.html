@@ -298,6 +298,14 @@ const inventoryTimers={twitch:null,kick:null};
 const inventoryState={platform:"twitch",active:{twitch:null,kick:null},data:(()=>{try{const saved=JSON.parse(localStorage.getItem(inventoryKey)||"null");if(saved&&typeof saved==="object"&&!Array.isArray(saved))return {twitch:saved.twitch||null,kick:saved.kick||null};const legacy=JSON.parse(localStorage.getItem(inventoryLegacyKey)||"null");if(legacy){const key=String(legacy.platform||"").toLowerCase().includes("kick")?"kick":"twitch";return {twitch:key==="twitch"?legacy:null,kick:key==="kick"?legacy:null}}}catch{}return {twitch:null,kick:null}})()};
 function inventorySave(){try{localStorage.setItem(inventoryKey,JSON.stringify(inventoryState.data))}catch(e){$("#inventoryStatus").textContent="Stockage indisponible"}}
 function inventoryPlatformKey(platform){return String(platform||"").toLowerCase().includes("kick")?"kick":"twitch"}
+function inventoryStartCapture(platform,command,time=new Date()){
+ const key=inventoryPlatformKey(platform),owner=key==="kick"?"ashta":"ashta66";
+ const match=String(command||"").match(/(?:^|\\s)(!sac|!inventaire|!mat[eé]riaux)(?=\\s|$)/i);
+ if(!match)return false;
+ inventoryState.active[key]={platform:key,owner,command:match[1].toLowerCase(),startedAt:Date.now(),raw:[],time:time.toLocaleString("fr-FR")};
+ if(inventoryState.platform===key)$("#inventoryStatus").textContent="📥 Commande détectée · attente de la réponse du bot sur "+(key==="kick"?"Kick":"Twitch")+"…";
+ return true;
+}
 function inventoryParse(raw){
  const entries=[],seen=new Set();
  const add=(name,amount)=>{name=String(name||"").trim().replace(/[•·:：]+$/,"");amount=String(amount||"").trim();const key=name.toLowerCase();if(name&&amount&&!seen.has(key)){seen.add(key);entries.push({name,amount})}};
@@ -349,12 +357,8 @@ function inventoryObserve(platform,user,text,time){
    if(inventoryState.platform===k)$("#inventoryStatus").textContent="Aucune réponse personnelle détectée après 45 s";
   }
  }
- const commandMatch=isOwner&&text.match(/(?:^|\s)(!sac|!inventaire|!mat[eé]riaux)(?=\s|$)/i);
- if(commandMatch){
-  inventoryState.active[key]={platform:key,owner,command:commandMatch[1].toLowerCase(),startedAt:now,raw:[],time:time.toLocaleString("fr-FR")};
-  if(inventoryState.platform===key)$("#inventoryStatus").textContent="Ta commande est détectée · attente de la réponse destinée à "+(key==="kick"?"Ashta":"Ashta66")+"…";
-  return;
- }
+ const commandMatch=isOwner&&text.match(/(?:^|\\s)(!sac|!inventaire|!mat[eé]riaux)(?=\\s|$)/i);
+ if(commandMatch){inventoryStartCapture(key,commandMatch[1],time);return;}
  const active=inventoryState.active[key];
  if(!active||now-active.startedAt>45000||!text.trim())return;
  // La réponse doit venir du bot du jeu et correspondre à une commande personnelle récente.
@@ -762,14 +766,14 @@ async function sendChatCommand(command,target){
   const client=sessionStorage.getItem("smk_tw_client");if(!client)throw Error("Client ID Twitch manquant.");
   if(!twBroadcasterId){const h={Authorization:"Bearer "+session.twToken,"Client-Id":client};const r=await fetch("https://api.twitch.tv/helix/users?login="+encodeURIComponent($("#twChannel").value.trim()),{headers:h});const d=await r.json();if(!r.ok||!d.data?.[0])throw Error("Impossible d'identifier la chaîne Twitch.");twBroadcasterId=d.data[0].id}
   const r=await fetch("https://api.twitch.tv/helix/chat/messages",{method:"POST",headers:{Authorization:"Bearer "+session.twToken,"Client-Id":client,"Content-Type":"application/json"},body:JSON.stringify({broadcaster_id:twBroadcasterId,sender_id:session.twUser.user_id,message:command})});
-  const d=await r.json().catch(()=>({}));if(!r.ok||d.data?.[0]?.is_sent===false)throw Error("Twitch : "+(d.message||d.data?.[0]?.drop_reason?.message||"envoi refusé (vérifie user:write:chat)."));return "Twitch";
+  const d=await r.json().catch(()=>({}));if(!r.ok||d.data?.[0]?.is_sent===false)throw Error("Twitch : "+(d.message||d.data?.[0]?.drop_reason?.message||"envoi refusé (vérifie user:write:chat)."));inventoryStartCapture("twitch",command);return "Twitch";
  }
  if(target==="kick"){
   if(!session.kiToken)throw Error("Kick doit être connecté avec l'autorisation chat:write.");
   const broadcasterId=sessionStorage.getItem("smk_ki_broadcaster_id");if(!broadcasterId)throw Error("Identifiant de la chaîne Kick manquant : réactive la réception du chat.");
   const worker=sessionStorage.getItem("smk_ki_worker");if(!worker)throw Error("Passerelle Kick indisponible.");
   const r=await fetch(worker.replace(new RegExp("/$"),"")+"/kick/send",{method:"POST",headers:{Authorization:"Bearer "+session.kiToken,"Content-Type":"application/json"},body:JSON.stringify({broadcaster_user_id:Number(broadcasterId),content:command})});
-  const d=await r.json().catch(()=>({}));if(!r.ok||d.is_sent===false)throw Error("Kick : "+(d.error||d.message||d.details?.message||"envoi refusé (vérifie chat:write et les autorisations du Worker)."));return "Kick";
+  const d=await r.json().catch(()=>({}));if(!r.ok||d.is_sent===false)throw Error("Kick : "+(d.error||d.message||d.details?.message||"envoi refusé (vérifie chat:write et les autorisations du Worker)."));inventoryStartCapture("kick",command);return "Kick";
  }
  throw Error("Plateforme inconnue.");
 }
