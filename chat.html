@@ -192,7 +192,7 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
   <button class="primary" id="barbeManualTwitch">Lancer les 3 actions sur Twitch</button>
   <button id="barbeManualKick">Lancer les 3 actions sur Kick</button>
  </div>
- <p class="muted" style="font-size:12px;margin-bottom:0">Séquence : <code>!fouet barbe</code>, <code>!etoileninja barbe</code>, <code>!fouet barbe</code>. Les actions s'enchaînent avec environ 1,2 seconde d'intervalle. L'automatisme reste désactivé par défaut.</p>
+ <p class="muted" style="font-size:12px;margin-bottom:0">Séquence : <code>!fouet barbe</code>, <code>!etoileninja barbe</code>, <code>!fouet barbe</code>. Les actions s'enchaînent avec environ 2,5 secondes d'intervalle (5 secondes entre les deux fouets). L'automatisme reste désactivé par défaut.</p>
 </section>
 </div>
 <section class="grid connection-grid" id="connectionGrid">
@@ -1200,7 +1200,7 @@ async function launchBarbeDefense(platform,reason="Lancement manuel"){
  status("#barbeStatus","Défense en cours","wait");$("#barbeDetail").textContent=reason+" · 0/3 actions envoyées.";
  try{
   for(let i=0;i<barbeSequence.length;i++){
-   if(i>0)await new Promise(resolve=>setTimeout(resolve,1200));
+   if(i>0)await new Promise(resolve=>setTimeout(resolve,2500));
    await sendBarbeCommand(barbeSequence[i],platform);
    $("#barbeDetail").textContent=reason+" · "+(i+1)+"/3 actions envoyées.";
    barbeLog((i+1)+"/3 · "+barbeSequence[i]+" → "+(platform==="twitch"?"Twitch":"Kick"),"ok");
