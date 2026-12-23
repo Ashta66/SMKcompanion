@@ -1205,18 +1205,45 @@ async function sendBarbeCommand(command,platform){
   await sendChatCommand(command,"kick");return;
  }
 }
+function barbeDefensePlan(platform){
+ const inv=inventoryState.data[platform];
+ if(!inv||!Array.isArray(inv.entries))return {commands:barbeSequence.slice(),known:false,missing:[]};
+ const countFor=(kind)=>{
+  const re=kind==="whip"?/fouet/i:/(?:etoile|étoile).*ninja|ninja.*(?:etoile|étoile)/i;
+  const rows=inv.entries.filter(item=>re.test(String(item.name||"")));
+  if(!rows.length)return 0;
+  return rows.reduce((sum,item)=>{const n=Number(String(item.amount||"").replace(/[^0-9]/g,""));return sum+(Number.isFinite(n)&&n>0?n:1)},0);
+ };
+ const raw=(inv.raw||[]).join(" ");
+ const hasWeaponEvidence=/fouet|etoile.{0,12}ninja|ninja.{0,12}etoile/i.test(raw)||inv.entries.some(item=>/fouet|ninja/i.test(String(item.name||"")));
+ if(!hasWeaponEvidence)return {commands:barbeSequence.slice(),known:false,missing:[]};
+ let whip=countFor("whip"),ninja=countFor("ninja");
+ const commands=[],missing=[];
+ for(const wanted of ["whip","ninja","whip"]){
+  if(wanted==="whip"&&whip>0){commands.push("!fouet barbe");whip--;continue}
+  if(wanted==="ninja"&&ninja>0){commands.push("!etoileninja barbe");ninja--;continue}
+  if(wanted==="whip"&&ninja>0){commands.push("!etoileninja barbe");ninja--;continue}
+  if(wanted==="ninja"&&whip>0){commands.push("!fouet barbe");whip--;continue}
+  missing.push(wanted==="whip"?"fouet":"étoile ninja");
+ }
+ return {commands,known:true,missing};
+}
 async function launchBarbeDefense(platform,reason="Lancement manuel"){
  if(barbeState.running){barbeLog("Une séquence est déjà en cours.");return}
  barbeState.running=true;$("#barbeManualTwitch").disabled=true;$("#barbeManualKick").disabled=true;
  status("#barbeStatus","Défense en cours","wait");$("#barbeDetail").textContent=reason+" · 0/3 actions envoyées.";
  try{
-  for(let i=0;i<barbeSequence.length;i++){
+  const plan=barbeDefensePlan(platform),commands=plan.commands;
+  if(plan.known&&plan.missing.length)barbeLog("Inventaire incomplet pour la défense : "+plan.missing.join(", ")+". Les objets disponibles seront utilisés.","wait");
+  if(!commands.length){status("#barbeStatus","Objets insuffisants","bad");$("#barbeDetail").textContent="Aucun fouet ni étoile ninja disponible dans l'inventaire enregistré.";barbeLog("Défense impossible : aucun objet compatible disponible.","error");return}
+  for(let i=0;i<commands.length;i++){
    if(i>0)await new Promise(resolve=>setTimeout(resolve,2500));
-   await sendBarbeCommand(barbeSequence[i],platform);
-   $("#barbeDetail").textContent=reason+" · "+(i+1)+"/3 actions envoyées.";
-   barbeLog((i+1)+"/3 · "+barbeSequence[i]+" → "+(platform==="twitch"?"Twitch":"Kick"),"ok");
+   await sendBarbeCommand(commands[i],platform);
+   $("#barbeDetail").textContent=reason+" · "+(i+1)+"/"+commands.length+" actions envoyées.";
+   barbeLog((i+1)+"/"+commands.length+" · "+commands[i]+" → "+(platform==="twitch"?"Twitch":"Kick"),"ok");
   }
-  status("#barbeStatus","3 actions envoyées","ok");$("#barbeDetail").textContent="Séquence terminée sur "+(platform==="twitch"?"Twitch":"Kick")+".";
+  status("#barbeStatus",commands.length+" action(s) envoyée(s)","ok");
+  $("#barbeDetail").textContent="Séquence terminée sur "+(platform==="twitch"?"Twitch":"Kick")+"."+(plan.known&&plan.missing.length?" · Manquants : "+plan.missing.join(", "):"");
  }catch(e){status("#barbeStatus","Défense interrompue","bad");$("#barbeDetail").textContent=e.message;barbeLog("Séquence interrompue : "+e.message,"error")}
  finally{barbeState.running=false;$("#barbeManualTwitch").disabled=false;$("#barbeManualKick").disabled=false}
 }
