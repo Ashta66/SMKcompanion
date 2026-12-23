@@ -201,7 +201,7 @@ export default {
       if (!/^Bearer\s+\S+$/i.test(authorization)) return json({ error: "A Kick user access token is required." }, 401, headers);
       const broadcasterId = Number(input.broadcaster_user_id);
       const content = typeof input.content === "string" ? input.content.trim() : "";
-      if (!Number.isSafeInteger(broadcasterId) || broadcasterId <= 0 || !/^!(buisson|cueillir|recolter|pecher|traire|miner|dodo|danse|jesus|sac|inventaire|mat[eé]riaux|trukemons?)$/i.test(content)) return json({ error: "Invalid harvest command or broadcaster ID." }, 400, headers);
+      if (!Number.isSafeInteger(broadcasterId) || broadcasterId <= 0 || !/^(?:!(?:buisson|cueillir|recolter|pecher|traire|miner|dodo|danse|jesus|sac|inventaire|mat[eé]riaux|trukemons?)|!fouet\s+barbe|!etoileninja\s+barbe)$/i.test(content)) return json({ error: "Invalid harvest command or broadcaster ID." }, 400, headers);
       try {
         const upstream = await fetch("https://api.kick.com/public/v1/chat", {
           method: "POST",
@@ -220,7 +220,7 @@ export default {
             tokenInfo = checked.data || checked;
           } catch {}
           const active = tokenInfo?.active === true;
-          const scopes = typeof tokenInfo?.scope === "string" ? tokenInfo.scope.split(/\\s+/).filter(Boolean) : [];
+          const scopes = typeof tokenInfo?.scope === "string" ? tokenInfo.scope.split(/\s+/).filter(Boolean) : [];
           const hasChatWrite = scopes.includes("chat:write");
           let reason = "Kick a refusé le jeton (401).";
           if (tokenInfo?.active === false) reason = "Le jeton utilisateur Kick est expiré, révoqué ou invalide. Déconnecte puis reconnecte Kick.";
