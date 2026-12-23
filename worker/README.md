@@ -27,5 +27,6 @@ Les commandes de défense Barbe Noire autorisées sont !fouet barbe et !etoileni
 
 - Les secrets et jetons ne doivent jamais être journalisés.
 - Les erreurs de l'API Kick sont renvoyées avec des diagnostics expurgés des jetons.
-- Les logs et traces du Worker doivent être activés dans la configuration de déploiement.
+- Les logs Worker sont activés à 100 % ; les traces sont échantillonnées à 5 %.
+- Les query strings sont masquées dans les logs et traces pour éviter l'exposition de paramètres OAuth.
 - Ne pas déployer le Worker depuis l'éditeur rapide sans ses bindings.

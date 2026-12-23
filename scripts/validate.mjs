@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 const root = process.cwd();
 const html = readFileSync(join(root, "chat.html"), "utf8");
 const worker = readFileSync(join(root, "worker/kick-auth.js"), "utf8");
+const wrangler = readFileSync(join(root, "wrangler.toml"), "utf8");
 const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
   .map(match => match[1].trim())
   .filter(Boolean);
@@ -45,7 +46,10 @@ const checks = [
   ["Emergency stop is persisted", html.includes("smk_emergency_stop")],
   ["Emergency stop blocks command sends", html.includes("if(emergencyStopActive)throw Error")],
   ["Emergency stop interrupts Barbe Noire defense", html.includes("barbeState.cancelRequested")],
-  ["Manual resume leaves stopped automations stopped", html.includes("les automatisations restent")]
+  ["Manual resume leaves stopped automations stopped", html.includes("les automatisations restent")],
+  ["Worker logs are enabled", wrangler.includes("[observability.logs]") && wrangler.includes("enabled = true")],
+  ["Worker traces sample five percent", wrangler.includes("head_sampling_rate = 0.05")],
+  ["Worker query strings are redacted", wrangler.includes("redact_query_string = true")]
 ];
 const failed = checks.filter(([, passed]) => !passed);
 for (const [name, passed] of checks) console.log((passed ? "PASS" : "FAIL") + "  " + name);
