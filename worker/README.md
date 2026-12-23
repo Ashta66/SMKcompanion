@@ -1,46 +1,31 @@
-# Passerelle OAuth Kick — SMK Companion
+# Worker OAuth et passerelle Kick — SMKcompanion
 
-Cette passerelle conserve le **Client Secret Kick côté Cloudflare**. Ne jamais le placer dans GitHub, dans le navigateur ou dans une conversation.
+Le Worker smk-kick-auth protège le Client Secret Kick et assure les échanges OAuth, l'envoi des commandes et la réception du chat.
 
-## Configuration et déploiement
+## Configuration
 
-La configuration du Worker est versionnée à la racine du dépôt (`wrangler.toml`). Ainsi, un `wrangler deploy` lancé depuis la racine charge automatiquement les variables, la liaison KV et le contrôle du secret requis.
+La configuration versionnée est à la racine dans wrangler.toml. Depuis la racine du dépôt :
 
-Depuis la racine du dépôt :
+    npx wrangler deploy
 
-```bash
-npx wrangler deploy
-```
+Le secret KICK_CLIENT_SECRET doit être configuré comme secret Cloudflare, jamais dans GitHub ou dans le navigateur. Les variables non secrètes comprennent KICK_CLIENT_ID, KICK_REDIRECT_URI et ALLOWED_ORIGIN.
 
-**Important :** ne pas coller le code dans l'éditeur rapide Cloudflare et ne pas déployer avec Wrangler sans ce fichier de configuration. Un déploiement sans configuration peut remplacer la version active par une version sans ses liaisons et provoquer l'erreur « Failed to fetch ».
+## Liaisons Cloudflare
 
-Le secret `KICK_CLIENT_SECRET` doit rester configuré dans **Workers & Pages → smk-kick-auth → Settings → Variables and Secrets** avec le type **Secret**. Il n'est volontairement pas écrit dans `wrangler.toml` : la section `[secrets] required` force Wrangler à refuser un déploiement si ce secret n'est pas configuré, au lieu de publier une version incomplète. Les secrets existants sont conservés par `wrangler deploy`. Ne pas le supprimer. Si Cloudflare indique qu'il manque réellement, le rétablir avec :
+- KICK_CHAT_DB : D1, stockage principal des messages Kick reçus et déduplication.
+- KICK_CHAT_KV : liaison KV conservée pour compatibilité avec les anciennes versions ; le chemin actuel d'ingestion des webhooks utilise D1 pour éviter les limites quotidiennes de KV.
 
-```bash
-npx wrangler secret put KICK_CLIENT_SECRET
-```
+Ne retire aucune liaison sans avoir vérifié le code et la configuration déployés.
 
-Les valeurs non secrètes et la liaison KV sont déjà déclarées dans `wrangler.toml` :
-- `KICK_CLIENT_ID`
-- `ALLOWED_ORIGIN`
-- `KICK_REDIRECT_URI`
-- `KICK_CHAT_KV`
+## OAuth et autorisations
 
-## Application Kick
+L'application Kick demande les scopes user:read, events:subscribe et chat:write. Le Worker échange le code PKCE sur /kick/token, renouvelle la session sur /kick/refresh, crée ou vérifie l'abonnement webhook sur /kick/subscribe, lit les messages sur /kick/messages et transmet les commandes sur /kick/send.
 
-Dans le portail développeur Kick, enregistre exactement comme Redirect URL :
-`https://ashta66.github.io/SMKcompanion/chat.html`
+Les commandes de défense Barbe Noire autorisées sont !fouet barbe et !etoileninja barbe, en plus des commandes de récolte et d'inventaire explicitement listées dans le Worker.
 
-Les autorisations demandées par l'application sont définies dans `chat.html`. L'échange OAuth est effectué par le Worker via `/kick/token`.
+## Observabilité et sécurité
 
-## Fonctionnement
-
-- Le Worker échange le code OAuth et renvoie le jeton à la session du navigateur.
-- Les jetons sont conservés dans `sessionStorage` uniquement et disparaissent à la fermeture de la session.
-- Aucun jeton ni secret n'est journalisé.
-- La lecture du chat Kick dépend de la validation de l'abonnement événementiel et de la réception des webhooks.
-- Twitch est connecté directement via EventSub WebSocket.
-
-## Sécurité
-
-Ne jamais coller le Client Secret Kick dans GitHub, dans un champ du site ou dans une conversation. Ne jamais publier un Worker sans ses liaisons configurées.
+- Les secrets et jetons ne doivent jamais être journalisés.
+- Les erreurs de l'API Kick sont renvoyées avec des diagnostics expurgés des jetons.
+- Les logs et traces du Worker doivent être activés dans la configuration de déploiement.
+- Ne pas déployer le Worker depuis l'éditeur rapide sans ses bindings.
