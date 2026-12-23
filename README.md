@@ -1,53 +1,53 @@
-# SMK Companion
+# SMKcompanion
 
-Assistant web compagnon pour le jeu communautaire de Yotoycarred (Twitch / Kick).
+Compagnon web du jeu communautaire de Yotoycarred, pour Twitch et Kick.
 
-## Objectif
+Application : https://ashta66.github.io/SMKcompanion/chat.html
 
-Centraliser les connaissances du jeu pour :
-- suivre les quêtes et leur progression ;
-- cataloguer les commandes de chat et leur niveau de vérification ;
-- consigner les réponses observées et les tests ;
-- analyser les VOD et captures d'écran ;
-- préparer, dans une phase ultérieure, une connexion aux chats Twitch et Kick.
+## Fonctions présentes
 
-## État du projet
+- Connexion Twitch par OAuth PKCE et lecture du chat via EventSub WebSocket.
+- Connexion Kick par OAuth PKCE, réception du chat par webhook et lecture du flux stocké par le Worker.
+- Envoi de commandes de chat sur les plateformes autorisées.
+- Panneaux de récolte séparés Twitch/Kick, commande libre et séquences personnalisables.
+- Détection des événements et des annonces de Barbe Noire.
+- Défense personnelle automatique activable et défense générale soumise à confirmation.
+- Capture et stockage local des inventaires Twitch et Kick, séparément.
+- Encyclopédie de commandes et observations du jeu.
+- Notifications, historique d'événements et sauvegardes locales / synchronisation chiffrée.
 
-Prototype initial en cours de préparation.
+## Règles de sécurité du jeu
 
-### Règles de fiabilité
-- Une commande n'est **confirmée** que si son effet est observé en jeu.
-- Les hypothèses restent explicitement marquées comme telles.
-- Une absence de réponse ne prouve pas qu'une commande est invalide.
-- Aucun message n'est envoyé automatiquement dans Twitch ou Kick à ce stade.
+- !buisson est protégé par un délai minimal de **10 minutes par plateforme**. Le délai est conservé dans le navigateur.
+- !dodo récolte des plumes.
+- !danse récolte du charbon.
+- Les priorités de récolte restent définies par le joueur.
+- Les séquences proposées ne sont pas activées sans confirmation.
+- La défense Barbe Noire utilise les objets disponibles dans l'inventaire de la plateforme concernée. Si les données d'inventaire ne permettent pas de déterminer les quantités, la séquence standard est conservée.
+- Les inventaires Twitch et Kick ne sont jamais fusionnés.
+- Les erreurs d'envoi ne doivent pas être interprétées comme une confirmation d'action en jeu.
 
-## Démarrage
+## Architecture
 
-L'application sera conçue pour fonctionner comme une application web statique, sans serveur ni clé API pour les fonctions locales.
+- chat.html : interface web et logique cliente.
+- worker/kick-auth.js : OAuth Kick, envoi des commandes, webhooks et lecture du flux Kick.
+- wrangler.toml : configuration du Worker et de ses liaisons Cloudflare.
+- scripts/validate.mjs : vérification syntaxique et tests d'invariants.
+- .github/workflows/validate.yml : validation automatique sur les branches et pull requests.
 
-## Sécurité
-Ne jamais ajouter de jeton OAuth, clé API, mot de passe ou secret dans le dépôt. Les intégrations de chat seront ajoutées séparément, avec authentification et limites de débit adaptées.
+## Développement et validation
 
+La validation locale nécessite Node.js 22 :
 
-## Connexion des chats (première intégration)
+    node scripts/validate.mjs
 
-Une page dédiée est disponible : [Connexion Twitch / Kick](./chat.html).
+Le contrôle vérifie la syntaxe JavaScript des scripts de chat.html et du Worker, ainsi que plusieurs garde-fous importants (commandes de défense Kick, permissions, délai de !buisson et défense adaptative).
 
-### Twitch
-- OAuth PKCE sans Client Secret dans le navigateur.
-- Autorisation minimale demandée : `user:read:chat`.
-- Lecture via EventSub WebSocket (`channel.chat.message`).
-- Le compte autorisé doit pouvoir rejoindre le chat de la chaîne observée.
+## Sécurité et limites
 
-### Kick
-- OAuth 2.1 avec PKCE.
-- L'échange du code passe par un Cloudflare Worker afin de protéger le Client Secret.
-- Configuration et déploiement : [worker/README.md](./worker/README.md).
-- **La réception du chat Kick en direct reste à finaliser** : l'abonnement officiel aux événements et son endpoint de réception doivent être implémentés et testés avant d'annoncer cette fonction comme disponible.
-
-### Sécurité et limites
-- Lecture seule : aucun scope d'écriture de chat n'est demandé.
-- Les jetons de session sont conservés dans `sessionStorage`, pas dans le dépôt.
-- Aucun Client Secret ou jeton ne doit être commité.
-- Les flux de chat ne sont pas analysés par cette conversation en arrière-plan ; l'observation se fait dans la page ouverte par l'utilisateur.
-- Les commandes, réponses et indices détectés automatiquement restent des observations à vérifier, pas des faits confirmés.
+- Ne jamais commiter de jeton OAuth, Client Secret, mot de passe ou clé privée.
+- Le Client Secret Kick reste exclusivement dans les secrets Cloudflare.
+- Les jetons utilisateur restent dans le stockage de session du navigateur.
+- Les automatisations clientes nécessitent que la page reste ouverte.
+- La réception de messages dans l'application ne signifie pas que ChatGPT surveille les chats en arrière-plan.
+- Les réparations automatiques du code ne sont pas encore activées : les modifications de code passent par une branche et une validation avant publication.
