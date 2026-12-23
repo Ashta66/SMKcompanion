@@ -149,7 +149,7 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 .inventory-stat span{font-variant-numeric:tabular-nums;color:#fff;font-size:21px}
 @media(max-width:700px){.chat-filters{grid-template-columns:1fr}.msg-head{align-items:flex-start;flex-direction:column;gap:2px}}
 .emergency-bar{position:sticky;top:0;z-index:950;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px clamp(16px,3vw,48px);background:#1b1b20;border-bottom:1px solid #44434b;box-shadow:0 5px 16px #0005}.emergency-bar.active{background:#3a171e;border-bottom-color:#a94c5b}.emergency-bar strong{font-size:12px;letter-spacing:.04em}.emergency-bar span{font-size:12px;color:#c5c2cc}.emergency-bar button{font-size:12px;font-weight:750}.emergency-bar #emergencyStop{background:#6a2632;border-color:#b65364;color:#fff}.emergency-bar #emergencyResume{background:#24513d;border-color:#3b966d;color:#fff}.emergency-bar button:disabled{opacity:.4}
-</style></head><body>
+.priority-panel{margin:14px 0;padding:15px;border:1px solid #514b72;border-radius:12px;background:linear-gradient(145deg,#211f2d,#191a21 75%)}.priority-list{list-style:none;padding:0;margin:12px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;counter-reset:priority}.priority-list li{display:flex;align-items:center;gap:8px;padding:8px 9px;border:1px solid #373944;border-radius:9px;background:#111218;min-width:0}.priority-list .priority-rank{color:#c9bdff;font-weight:800;font-variant-numeric:tabular-nums}.priority-list .priority-name{flex:1;min-width:0;font-size:12px}.priority-list button{padding:4px 8px;font-size:12px}.priority-list button:disabled{opacity:.25}@media(max-width:700px){.priority-list{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:430px){.priority-list{grid-template-columns:1fr}}</style></head><body>
 <header class="site-header"><div class="header-inner"><div><div class="brand">SMK COMPANION <span>／ YOTOYCARRED</span></div><h1>Le salon de discussion</h1><p>Deux plateformes, un seul espace de suivi.</p></div><a class="back" href="./index.html">← Compagnon</a></div></header>
 <div class="emergency-bar" id="emergencyBar" role="region" aria-label="Sécurité des automatisations"><strong>🛑 Sécurité</strong><button id="emergencyStop" type="button">Arrêt d'urgence</button><button id="emergencyResume" type="button" disabled>Reprise manuelle</button><span id="emergencyStatus" role="status" aria-live="polite">Automatisations autorisées</span></div>
 <main>
@@ -210,6 +210,12 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 <div class="row"><h2>Centre de récolte</h2><span id="harvestStatus" class="status wait">Automatisation désactivée</span></div>
 <p>Commandes indépendantes pour chaque plateforme. Chaque commande se lance séparément, sur Twitch, Kick ou les deux chats.</p>
 <div class="consent" style="margin:12px 0"><b>Contrôle de sécurité :</b> aucun automatisme ne démarre au chargement. Chaque activation globale demande ton accord. L'arrêt général coupe immédiatement toutes les tâches.</div>
+<div class="priority-panel" id="harvestPriorityPanel">
+ <div class="row"><div><span class="platform-kicker">ORDRE PERSONNEL</span><h3 style="margin:3px 0">Priorité des récoltes</h3></div><span class="status ok">Tes choix</span></div>
+ <p class="muted">Définis toi-même l'ordre de lancement des automatisations groupées. Les actions en haut démarrent en premier, avec 15 secondes entre chaque lancement. Les répétitions suivantes respectent les intervalles définis sur chaque carte.</p>
+ <ol id="harvestPriorityList" class="priority-list" aria-label="Ordre de priorité des récoltes"></ol>
+ <p class="muted" style="font-size:11px;margin-bottom:0">Cet ordre est enregistré dans ce navigateur. Il ne modifie pas les séquences personnalisées.</p>
+</div>
 <div class="custom-command-box">
  <h3>Commande libre</h3><p class="muted">Écris une commande ou un message à envoyer depuis ton compte connecté.</p>
  <div class="custom-command-controls">
@@ -974,6 +980,20 @@ $("#kiDisconnect").onclick=()=>{sessionStorage.removeItem("smk_ki_token");sessio
 const harvestCommands={buisson:"!buisson",cueillir:"!cueillir",recolter:"!recolter",pecher:"!pecher",traire:"!traire",miner:"!miner",dodo:"!dodo",danse:"!danse",jesus:"!jesus"};
 const harvestLabels={buisson:"Buisson",cueillir:"Cueillir",recolter:"Récolter",pecher:"Pêcher",traire:"Traire",miner:"Miner",dodo:"Dodo",danse:"Danse",jesus:"Jesus"};
 const harvestTimers=new Map();let harvestLastSent=0;
+const harvestPriorityKey="smk_harvest_priority_v1";
+const harvestPriorityDefault=["buisson","cueillir","recolter","pecher","traire","miner","dodo","danse","jesus"];
+let harvestPriorityOrder=(()=>{try{const saved=JSON.parse(localStorage.getItem(harvestPriorityKey)||"null");return Array.isArray(saved)?[...harvestPriorityDefault.filter(id=>saved.includes(id)),...harvestPriorityDefault.filter(id=>!saved.includes(id))]:[...harvestPriorityDefault]}catch{return [...harvestPriorityDefault]}})();
+function harvestPriorityPersist(){try{localStorage.setItem(harvestPriorityKey,JSON.stringify(harvestPriorityOrder))}catch{}}
+function harvestPriorityRender(){
+ const list=$("#harvestPriorityList");if(!list)return;list.innerHTML="";
+ harvestPriorityOrder.forEach((id,index)=>{const li=document.createElement("li"),rank=document.createElement("span"),name=document.createElement("span"),up=document.createElement("button"),down=document.createElement("button");
+ rank.className="priority-rank";rank.textContent=String(index+1).padStart(2,"0");name.className="priority-name";name.textContent=harvestLabels[id]+" · "+harvestCommands[id];
+ up.type=down.type="button";up.textContent="↑";down.textContent="↓";up.title="Monter "+harvestLabels[id];down.title="Descendre "+harvestLabels[id];up.setAttribute("aria-label",up.title);down.setAttribute("aria-label",down.title);up.disabled=index===0;down.disabled=index===harvestPriorityOrder.length-1;
+ up.addEventListener("click",()=>harvestPriorityMove(index,-1));down.addEventListener("click",()=>harvestPriorityMove(index,1));li.append(rank,name,up,down);list.append(li)
+ });
+}
+function harvestPriorityMove(index,direction){const next=index+direction;if(next<0||next>=harvestPriorityOrder.length)return;[harvestPriorityOrder[index],harvestPriorityOrder[next]]=[harvestPriorityOrder[next],harvestPriorityOrder[index]];harvestPriorityPersist();harvestPriorityRender()}
+
 function harvestLog(message,kind=""){const box=$("#harvestLog");if(box.querySelector(".muted"))box.innerHTML="";const p=document.createElement("p");p.textContent=new Date().toLocaleTimeString("fr-FR")+" · "+message;if(kind)p.style.color=kind==="ok"?"#8ef0c2":"#ffabb5";box.prepend(p);while(box.children.length>50)box.lastChild.remove()}
 function harvestKey(id,target){return target+":"+id}
 function harvestTargets(target){return target==="both"?["twitch","kick"]:[target]}
@@ -1028,7 +1048,7 @@ async function sendHarvestTo(id,target){const command=harvestCommands[id];if(!co
 async function sendHarvest(id,target="twitch"){const targets=harvestTargets(target);const settled=await Promise.allSettled(targets.map(p=>sendHarvestTo(id,p)));const successes=settled.filter(x=>x.status==="fulfilled").map(x=>x.value);const errors=settled.filter(x=>x.status==="rejected").map(x=>x.reason?.message||"Erreur inconnue");harvestLastSent=Date.now();if(successes.length)harvestLog(harvestCommands[id]+" envoyé sur "+successes.join(" + "),"ok");if(errors.length){const message=errors.join(" / ");harvestLog(harvestCommands[id]+" : "+message,"error");throw Error(message)}return successes}
 function stopHarvest(id,target){const key=harvestKey(id,target),t=harvestTimers.get(key);if(t){clearTimeout(t.initial);clearInterval(t.repeat)}harvestTimers.delete(key);harvestState(id,target,false);harvestStatus()}
 function startHarvest(id,target,ask=true,delayMs=0){if(emergencyStopActive){harvestLog("Automatisation refusée : arrêt d'urgence actif.","error");return false}const key=harvestKey(id,target);if(harvestTimers.has(key))return true;const interval=Number($("#interval-"+target+"-"+id)?.value||$("#interval-twitch-"+id)?.value);const minimum=id==="buisson"?10:1;if(!Number.isFinite(interval)||interval<minimum||interval>240){alert("Choisis un intervalle entre "+minimum+" et 240 minutes"+(id==="buisson"?" pour éviter le malus de !buisson.":"."));return false}if(ask&&!confirm("Autoriser l'envoi automatique de "+harvestCommands[id]+" toutes les "+interval+" minute(s) sur "+(target==="both"?"Twitch + Kick":target==="twitch"?"Twitch":"Kick")+" ?"))return false;const entry={initial:null,repeat:null};entry.initial=setTimeout(async()=>{if(!harvestTimers.has(key))return;try{if(Date.now()-harvestLastSent>=12000)await sendHarvest(id,target)}catch(e){stopHarvest(id,target);alert("Automatisme "+harvestCommands[id]+" arrêté : "+e.message);return}entry.repeat=setInterval(async()=>{if(Date.now()-harvestLastSent<12000)return;try{await sendHarvest(id,target)}catch(e){stopHarvest(id,target);alert("Automatisme "+harvestCommands[id]+" arrêté : "+e.message)}},interval*60000)},delayMs);harvestTimers.set(key,entry);harvestState(id,target,true);harvestStatus();harvestLog("Mode auto activé pour "+harvestCommands[id]+" ("+(target==="both"?"Twitch + Kick":target)+")");return true}
-function harvestAutoBatch(target){const ids=Object.keys(harvestCommands);if(!confirm("CONFIRMATION — autoriser les "+ids.length+" commandes à être envoyées automatiquement sur "+(target==="both"?"Twitch + Kick":target)+" ? Chaque commande utilisera son intervalle individuel. La page devra rester ouverte."))return;ids.forEach((id,index)=>startHarvest(id,target,false,index*15000))}
+function harvestAutoBatch(target){const ids=harvestPriorityOrder.filter(id=>harvestCommands[id]);if(!confirm("CONFIRMATION — autoriser les "+ids.length+" commandes à être envoyées automatiquement sur "+(target==="both"?"Twitch + Kick":target)+" ? Ordre choisi : "+ids.map(id=>harvestCommands[id]).join(" → ")+". Les lancements seront espacés de 15 secondes, puis chaque commande suivra son intervalle individuel. La page devra rester ouverte."))return;ids.forEach((id,index)=>startHarvest(id,target,false,index*15000))}
 
 /* Ordered, user-confirmed action sequences */
 const sequenceStoreKey="smk_action_sequences_v1";
@@ -1139,7 +1159,7 @@ $("#sequenceResume").onclick=()=>{if(!sequenceRunning||!sequencePaused)return;se
 $("#sequenceStop").onclick=()=>sequenceStop("Séquence arrêtée manuellement.");
 sequenceUI();
 
-harvestRender();updateDashboard();
+harvestRender();harvestPriorityRender();updateDashboard();
 const customCommandInput=$("#customCommandInput"),customCommandSend=$("#customCommandSend"),customCommandStatus=$("#customCommandStatus");
 async function submitCustomCommand(){
  const command=customCommandInput.value.trim(),target=$("#customCommandTarget").value;

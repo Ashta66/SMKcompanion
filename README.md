@@ -52,3 +52,8 @@ Le contrôle vérifie la syntaxe JavaScript des scripts de chat.html et du Worke
 - Les automatisations clientes nécessitent que la page reste ouverte.
 - La réception de messages dans l'application ne signifie pas que ChatGPT surveille les chats en arrière-plan.
 - Les réparations automatiques du code ne sont pas encore activées : les modifications de code passent par une branche et une validation avant publication.
+
+
+### Récolte — ordre de priorité personnel
+
+Le centre de récolte permet de réordonner les neuf commandes avec les boutons Monter/Descendre. L'ordre est sauvegardé localement et utilisé lors de l'activation groupée des automatisations Twitch ou Kick : chaque commande est lancée dans cet ordre, avec 15 secondes entre les démarrages. Ensuite, chaque automatisme conserve son intervalle individuel. Cet ordre ne modifie pas les séquences personnalisées.
