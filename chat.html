@@ -178,10 +178,10 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
  </div>
  <p>Deux surveillances indépendantes : détecte une attaque contre toi ou contre un autre joueur et prépare une défense. Aucune commande ne part sans ta validation.</p>
  <div class="barbe-controls barbe-modes">
-  <label class="barbe-toggle"><input type="checkbox" id="barbeAutoSelf"> Préparer une défense contre moi</label>
+  <label class="barbe-toggle"><input type="checkbox" id="barbeAutoSelf"> Défense automatique immédiate contre moi</label>
   <label class="barbe-toggle"><input type="checkbox" id="barbeAutoGeneral"> Préparer une défense contre les autres joueurs</label>
  </div>
- <span class="barbe-status" id="barbeDetail">Les deux défenses automatiques sont désactivées. Le lancement manuel reste disponible.</span>
+ <span class="barbe-status" id="barbeDetail">Les défenses automatiques sont désactivées. La défense personnelle part immédiatement si activée ; la défense contre les autres joueurs demande confirmation.</span>
  <div class="barbe-sound-row">
   <span class="barbe-sound-status" id="barbeSoundStatus">Alerte sonore désactivée</span>
   <button id="barbeSoundToggle">Activer l'alerte sonore</button>
@@ -1222,7 +1222,18 @@ function detectBarbeNoire(platform,user,message){
  if(!enabled){$("#barbeDetail").textContent=isSelf?"Barbe Noire t'attaque sur "+platform+" : surveillance détectée, préparation désactivée.":"Barbe Noire attaque un autre joueur sur "+platform+" : préparation désactivée.";return}
  const cooldownKey=platform+":"+(isSelf?"self":"general"),now=Date.now(),last=barbeState.lastTrigger.get(cooldownKey)||0;
  if(now-last<45000){barbeLog("Nouvelle proposition ignorée : délai de sécurité de 45 s.");return}
- barbeState.lastTrigger.set(cooldownKey,now);barbePendingApproval={platform,reason:"Détection · "+(isSelf?"attaque contre toi":"attaque contre un autre joueur"),at:now};
+ barbeState.lastTrigger.set(cooldownKey,now);
+ if(isSelf){
+  if(barbeState.running){barbeLog("Attaque personnelle détectée, mais une défense est déjà en cours.");return}
+  barbePendingApproval=null;$("#barbeApproval").classList.remove("visible");
+  const reason="Défense automatique immédiate · attaque contre toi";
+  $("#barbeDetail").textContent="Attaque contre toi détectée sur "+(platform==="twitch"?"Twitch":"Kick")+" · lancement immédiat des 3 actions.";
+  eventNotify("Barbe Noire · défense automatique lancée",platform==="twitch"?"Twitch":"Kick",user,message);
+  barbeLog("Défense personnelle lancée automatiquement sur "+platform+".","ok");
+  launchBarbeDefense(platform,reason);
+  return;
+ }
+ barbePendingApproval={platform,reason:"Détection · attaque contre un autre joueur",at:now};
  $("#barbeApprovalTitle").textContent="Barbe Noire détecté · action à confirmer";
  $("#barbeApprovalText").textContent="Une défense en 3 commandes est prête pour "+(platform==="twitch"?"Twitch":"Kick")+". Rien ne sera envoyé avant ton clic sur « Confirmer et lancer la défense ».";
  $("#barbeApproval").classList.add("visible");$("#barbeDetail").textContent="Situation détectée : proposition de défense en attente de ta validation.";
