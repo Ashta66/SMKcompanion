@@ -12,6 +12,7 @@ Application : https://ashta66.github.io/SMKcompanion/chat.html
 - Panneaux de récolte séparés Twitch/Kick, commande libre et séquences personnalisables.
 - Détection des événements et des annonces de Barbe Noire.
 - Défense personnelle automatique activable et défense générale soumise à confirmation.
+- Arrêt d'urgence global persistant : arrêt des récoltes et séquences, maintien de la surveillance, puis reprise manuelle sans relancer les séquences précédentes.
 - Capture et stockage local des inventaires Twitch et Kick, séparément.
 - Encyclopédie de commandes et observations du jeu.
 - Notifications, historique d'événements et sauvegardes locales / synchronisation chiffrée.

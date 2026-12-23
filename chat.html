@@ -148,8 +148,10 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 .inventory-stat b{font-size:11px;color:#b7f0cc}
 .inventory-stat span{font-variant-numeric:tabular-nums;color:#fff;font-size:21px}
 @media(max-width:700px){.chat-filters{grid-template-columns:1fr}.msg-head{align-items:flex-start;flex-direction:column;gap:2px}}
+.emergency-bar{position:sticky;top:0;z-index:950;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px clamp(16px,3vw,48px);background:#1b1b20;border-bottom:1px solid #44434b;box-shadow:0 5px 16px #0005}.emergency-bar.active{background:#3a171e;border-bottom-color:#a94c5b}.emergency-bar strong{font-size:12px;letter-spacing:.04em}.emergency-bar span{font-size:12px;color:#c5c2cc}.emergency-bar button{font-size:12px;font-weight:750}.emergency-bar #emergencyStop{background:#6a2632;border-color:#b65364;color:#fff}.emergency-bar #emergencyResume{background:#24513d;border-color:#3b966d;color:#fff}.emergency-bar button:disabled{opacity:.4}
 </style></head><body>
 <header class="site-header"><div class="header-inner"><div><div class="brand">SMK COMPANION <span>／ YOTOYCARRED</span></div><h1>Le salon de discussion</h1><p>Deux plateformes, un seul espace de suivi.</p></div><a class="back" href="./index.html">← Compagnon</a></div></header>
+<div class="emergency-bar" id="emergencyBar" role="region" aria-label="Sécurité des automatisations"><strong>🛑 Sécurité</strong><button id="emergencyStop" type="button">Arrêt d'urgence</button><button id="emergencyResume" type="button" disabled>Reprise manuelle</button><span id="emergencyStatus" role="status" aria-live="polite">Automatisations autorisées</span></div>
 <main>
 <div class="privacy-note"><span class="privacy-mark">●</span> Connexions sécurisées · Autorisations conservées dans cette session</div>
 <section class="dashboard" id="dashboard" aria-label="Tableau de bord">
@@ -298,6 +300,36 @@ button:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
 </main>
 <script>
 const $=s=>document.querySelector(s), enc=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+let emergencyStopActive=localStorage.getItem("smk_emergency_stop")==="true";
+function emergencyRender(){
+ const bar=$("#emergencyBar"),stop=$("#emergencyStop"),resume=$("#emergencyResume"),label=$("#emergencyStatus");
+ if(!bar||!stop||!resume||!label)return;
+ bar.classList.toggle("active",emergencyStopActive);
+ stop.disabled=emergencyStopActive;resume.disabled=!emergencyStopActive;
+ label.textContent=emergencyStopActive?"Arrêt actif · surveillance maintenue · aucun nouvel envoi":"Automatisations autorisées";
+}
+function emergencyStopAll(){
+ if(emergencyStopActive)return;
+ emergencyStopActive=true;
+ try{localStorage.setItem("smk_emergency_stop","true")}catch{}
+ for(const key of [...harvestTimers.keys()]){const [target,id]=key.split(":");stopHarvest(id,target)}
+ sequenceStop("Arrêt d'urgence : séquence interrompue. La surveillance reste active.");
+ barbeState.cancelRequested=true;
+ emergencyRender();
+ harvestLog("🛑 Arrêt d'urgence activé : récoltes et séquences arrêtées, surveillance conservée.","error");
+}
+function emergencyResumeManually(){
+ if(!emergencyStopActive)return;
+ emergencyStopActive=false;
+ try{localStorage.removeItem("smk_emergency_stop")}catch{}
+ barbeState.cancelRequested=false;
+ emergencyRender();
+ harvestLog("Reprise manuelle : les automatisations restent à l'arrêt. Relance uniquement celles que tu souhaites.");
+}
+$("#emergencyStop").addEventListener("click",emergencyStopAll);
+$("#emergencyResume").addEventListener("click",emergencyResumeManually);
+emergencyRender();
+
 const rand=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return Array.from(a,x=>x.toString(16).padStart(2,"0")).join("")};
 const session={twToken:sessionStorage.getItem("smk_tw_token"),twUser:null,ws:null,kiToken:sessionStorage.getItem("smk_ki_token"),kiRefreshToken:sessionStorage.getItem("smk_ki_refresh_token")};
 let seen=new Set();
@@ -957,6 +989,7 @@ function buissonCooldownKey(platform){return "smk_buisson_last_sent_"+platform}
 function buissonCooldownRemaining(platform){try{const last=Number(localStorage.getItem(buissonCooldownKey(platform))||0);return Math.max(0,BUISSON_COOLDOWN_MS-(Date.now()-last))}catch{return 0}}
 function reserveBuisson(platform){const remaining=buissonCooldownRemaining(platform);if(remaining>0)throw Error("!buisson protégé : prochaine utilisation possible dans "+Math.ceil(remaining/60000)+" min (intervalle minimal de 10 min).");try{localStorage.setItem(buissonCooldownKey(platform),String(Date.now()))}catch{} }
 async function sendChatCommand(command,target){
+ if(emergencyStopActive)throw Error("Arrêt d'urgence actif : aucun envoi n'est autorisé avant la reprise manuelle.");
  if(!command||command.length>500||command.includes("\n")||command.includes("\r"))throw Error("La commande doit tenir sur une seule ligne (500 caractères maximum).");
  const isBuisson=/^!buisson$/i.test(command.trim());
  if(target==="twitch"){
@@ -994,7 +1027,7 @@ async function sendChatCommand(command,target){
 async function sendHarvestTo(id,target){const command=harvestCommands[id];if(!command)throw Error("Commande inconnue.");return sendChatCommand(command,target)}
 async function sendHarvest(id,target="twitch"){const targets=harvestTargets(target);const settled=await Promise.allSettled(targets.map(p=>sendHarvestTo(id,p)));const successes=settled.filter(x=>x.status==="fulfilled").map(x=>x.value);const errors=settled.filter(x=>x.status==="rejected").map(x=>x.reason?.message||"Erreur inconnue");harvestLastSent=Date.now();if(successes.length)harvestLog(harvestCommands[id]+" envoyé sur "+successes.join(" + "),"ok");if(errors.length){const message=errors.join(" / ");harvestLog(harvestCommands[id]+" : "+message,"error");throw Error(message)}return successes}
 function stopHarvest(id,target){const key=harvestKey(id,target),t=harvestTimers.get(key);if(t){clearTimeout(t.initial);clearInterval(t.repeat)}harvestTimers.delete(key);harvestState(id,target,false);harvestStatus()}
-function startHarvest(id,target,ask=true,delayMs=0){const key=harvestKey(id,target);if(harvestTimers.has(key))return true;const interval=Number($("#interval-"+target+"-"+id)?.value||$("#interval-twitch-"+id)?.value);const minimum=id==="buisson"?10:1;if(!Number.isFinite(interval)||interval<minimum||interval>240){alert("Choisis un intervalle entre "+minimum+" et 240 minutes"+(id==="buisson"?" pour éviter le malus de !buisson.":"."));return false}if(ask&&!confirm("Autoriser l'envoi automatique de "+harvestCommands[id]+" toutes les "+interval+" minute(s) sur "+(target==="both"?"Twitch + Kick":target==="twitch"?"Twitch":"Kick")+" ?"))return false;const entry={initial:null,repeat:null};entry.initial=setTimeout(async()=>{if(!harvestTimers.has(key))return;try{if(Date.now()-harvestLastSent>=12000)await sendHarvest(id,target)}catch(e){stopHarvest(id,target);alert("Automatisme "+harvestCommands[id]+" arrêté : "+e.message);return}entry.repeat=setInterval(async()=>{if(Date.now()-harvestLastSent<12000)return;try{await sendHarvest(id,target)}catch(e){stopHarvest(id,target);alert("Automatisme "+harvestCommands[id]+" arrêté : "+e.message)}},interval*60000)},delayMs);harvestTimers.set(key,entry);harvestState(id,target,true);harvestStatus();harvestLog("Mode auto activé pour "+harvestCommands[id]+" ("+(target==="both"?"Twitch + Kick":target)+")");return true}
+function startHarvest(id,target,ask=true,delayMs=0){if(emergencyStopActive){harvestLog("Automatisation refusée : arrêt d'urgence actif.","error");return false}const key=harvestKey(id,target);if(harvestTimers.has(key))return true;const interval=Number($("#interval-"+target+"-"+id)?.value||$("#interval-twitch-"+id)?.value);const minimum=id==="buisson"?10:1;if(!Number.isFinite(interval)||interval<minimum||interval>240){alert("Choisis un intervalle entre "+minimum+" et 240 minutes"+(id==="buisson"?" pour éviter le malus de !buisson.":"."));return false}if(ask&&!confirm("Autoriser l'envoi automatique de "+harvestCommands[id]+" toutes les "+interval+" minute(s) sur "+(target==="both"?"Twitch + Kick":target==="twitch"?"Twitch":"Kick")+" ?"))return false;const entry={initial:null,repeat:null};entry.initial=setTimeout(async()=>{if(!harvestTimers.has(key))return;try{if(Date.now()-harvestLastSent>=12000)await sendHarvest(id,target)}catch(e){stopHarvest(id,target);alert("Automatisme "+harvestCommands[id]+" arrêté : "+e.message);return}entry.repeat=setInterval(async()=>{if(Date.now()-harvestLastSent<12000)return;try{await sendHarvest(id,target)}catch(e){stopHarvest(id,target);alert("Automatisme "+harvestCommands[id]+" arrêté : "+e.message)}},interval*60000)},delayMs);harvestTimers.set(key,entry);harvestState(id,target,true);harvestStatus();harvestLog("Mode auto activé pour "+harvestCommands[id]+" ("+(target==="both"?"Twitch + Kick":target)+")");return true}
 function harvestAutoBatch(target){const ids=Object.keys(harvestCommands);if(!confirm("CONFIRMATION — autoriser les "+ids.length+" commandes à être envoyées automatiquement sur "+(target==="both"?"Twitch + Kick":target)+" ? Chaque commande utilisera son intervalle individuel. La page devra rester ouverte."))return;ids.forEach((id,index)=>startHarvest(id,target,false,index*15000))}
 
 /* Ordered, user-confirmed action sequences */
@@ -1096,6 +1129,7 @@ $("#sequenceDelete").onclick=()=>{if(sequenceRunning||sequenceProfiles.length<2)
 $("#sequenceSave").onclick=()=>{sequencePersist();$("#sequenceProgress").textContent="Séquence enregistrée dans ce navigateur."};
 $("#sequenceAdd").onclick=()=>{if(sequenceRunning)return;sequenceProfiles[sequenceCurrent].steps.push({id:"buisson",delay:1,unit:"min"});sequencePersist();sequenceStepsRender();sequenceUI()};
 $("#sequenceStart").onclick=()=>{
+ if(emergencyStopActive){alert("Arrêt d’urgence actif : utilise la reprise manuelle avant de lancer une séquence.");return}
  const p=sequenceProfiles[sequenceCurrent];if(!p.steps.length){alert("Ajoute au moins une commande.");return}
  const target=$("#sequenceTarget").value;if(!confirm("Lancer « "+p.name+" » avec "+p.steps.length+" étape(s) sur "+(target==="both"?"Twitch + Kick":target)+" ? Les commandes seront envoyées dans l'ordre défini."))return;
  sequenceClearClocks();sequenceClearWait();sequenceIndex=0;sequenceRunning=true;sequencePaused=false;sequenceUI();sequenceRunStep();
@@ -1141,7 +1175,7 @@ window.addEventListener("beforeunload",()=>{for(const t of harvestTimers.values(
 
 
 /* Barbe Noire: detect attack announcements and defend with three paced actions */
-const barbeState={autoSelf:false,autoGeneral:false,running:false,lastTrigger:new Map(),events:new Set(),soundEnabled:false,alarmActive:false,alarmMuted:false,audioContext:null,alarmTimer:null};
+const barbeState={autoSelf:false,autoGeneral:false,running:false,cancelRequested:false,lastTrigger:new Map(),events:new Set(),soundEnabled:false,alarmActive:false,alarmMuted:false,audioContext:null,alarmTimer:null};
 const barbeSequence=["!fouet barbe","!etoileninja barbe","!fouet barbe"];let barbePendingApproval=null;
 function barbeLog(message,kind=""){harvestLog("🏴‍☠️ Barbe Noire · "+message,kind)}
 function barbeEnsureAudio(){
@@ -1237,7 +1271,9 @@ async function launchBarbeDefense(platform,reason="Lancement manuel"){
   if(plan.known&&plan.missing.length)barbeLog("Inventaire incomplet pour la défense : "+plan.missing.join(", ")+". Les objets disponibles seront utilisés.","wait");
   if(!commands.length){status("#barbeStatus","Objets insuffisants","bad");$("#barbeDetail").textContent="Aucun fouet ni étoile ninja disponible dans l'inventaire enregistré.";barbeLog("Défense impossible : aucun objet compatible disponible.","error");return}
   for(let i=0;i<commands.length;i++){
+   if(emergencyStopActive||barbeState.cancelRequested)throw Error("Défense interrompue par l’arrêt d’urgence.");
    if(i>0)await new Promise(resolve=>setTimeout(resolve,2500));
+   if(emergencyStopActive||barbeState.cancelRequested)throw Error("Défense interrompue par l’arrêt d’urgence.");
    await sendBarbeCommand(commands[i],platform);
    $("#barbeDetail").textContent=reason+" · "+(i+1)+"/"+commands.length+" actions envoyées.";
    barbeLog((i+1)+"/"+commands.length+" · "+commands[i]+" → "+(platform==="twitch"?"Twitch":"Kick"),"ok");

@@ -41,7 +41,11 @@ const checks = [
   ["Buisson cooldown is at least ten minutes", html.includes("BUISSON_COOLDOWN_MS=10*60*1000")],
   ["Sequences wait for the buisson cooldown", html.includes("targets.map(buissonCooldownRemaining)")],
   ["Barbe Noire defense adapts to inventory", html.includes("function barbeDefensePlan(")],
-  ["Event classification recognizes Barbe Noire", html.includes("barbe\\s*noire")]
+  ["Event classification recognizes Barbe Noire", html.includes("barbe\\s*noire")],
+  ["Emergency stop is persisted", html.includes("smk_emergency_stop")],
+  ["Emergency stop blocks command sends", html.includes("if(emergencyStopActive)throw Error")],
+  ["Emergency stop interrupts Barbe Noire defense", html.includes("barbeState.cancelRequested")],
+  ["Manual resume leaves stopped automations stopped", html.includes("les automatisations restent")]
 ];
 const failed = checks.filter(([, passed]) => !passed);
 for (const [name, passed] of checks) console.log((passed ? "PASS" : "FAIL") + "  " + name);
