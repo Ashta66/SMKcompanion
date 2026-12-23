@@ -20,3 +20,14 @@ required = ["KICK_CLIENT_SECRET"]
 binding = "KICK_CHAT_DB"
 database_name = "smk-kick-chat"
 database_id = "45ee2654-863e-4db1-be05-fe768b8c2b02"
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.01
