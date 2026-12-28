@@ -7,7 +7,8 @@ const LINKS = {
   smk: "https://ashta66.github.io/SMKcompanion/chat.html",
   twitch: "https://www.twitch.tv/yotoycarred",
   kick: "https://kick.com/yotoycarred",
-  worker: "https://smk-kick-auth.ashta66.workers.dev"
+  worker: "https://smk-kick-auth.ashta66.workers.dev",
+  repo: "https://github.com/Ashta66/SMKcompanion"
 };
 
 function createWindow() {
