@@ -8,7 +8,10 @@ const LINKS = {
   twitch: "https://www.twitch.tv/yotoycarred",
   kick: "https://kick.com/yotoycarred",
   worker: "https://smk-kick-auth.ashta66.workers.dev",
-  repo: "https://github.com/Ashta66/SMKcompanion"
+  repo: "https://github.com/Ashta66/SMKcompanion",
+  gaycha: "https://github.com/Ashta66/Gaycha-Club",
+  terranova: "https://github.com/Ashta66/Terra-Nova",
+  voyage: "https://github.com/Ashta66/voyagemadrid"
 };
 
 function createWindow() {
