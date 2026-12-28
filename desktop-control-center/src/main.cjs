@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, clipboard } = require("electron");
 const path = require("node:path");
 const os = require("node:os");
 const { execFile } = require("node:child_process");
@@ -63,6 +63,14 @@ ipcMain.handle("app:open", async (_event, key) => {
   const url = LINKS[key];
   if (!url) return { ok: false, error: "Destination non autorisée." };
   await shell.openExternal(url);
+  return { ok: true };
+});
+
+ipcMain.handle("instruction:copy", async (_event, value) => {
+  if (typeof value !== "string" || value.trim().length < 1 || value.length > 20000) {
+    return { ok: false, error: "Instruction vide ou trop longue." };
+  }
+  clipboard.writeText(value);
   return { ok: true };
 });
 
