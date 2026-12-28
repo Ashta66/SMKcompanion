@@ -1,0 +1,23 @@
+{
+  "name": "ashta-universe",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Centre de contrôle desktop gamifié pour les projets Ashta",
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^39.2.7",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "fr.ashta.universe",
+    "productName": "Ashta Universe",
+    "directories": { "output": "release" },
+    "files": ["src/**/*", "package.json"],
+    "win": { "target": ["nsis"], "artifactName": "Ashta-Universe-Setup-${version}.${ext}" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true }
+  }
+}
