@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>ASHTA UNIVERSE</title>
+<style>
+:root{color-scheme:dark;--bg:#070b14;--panel:#0e1726;--panel2:#121f32;--line:#1c3550;--cyan:#51e2ff;--blue:#6d8dff;--violet:#a88bff;--green:#57e6b1;--amber:#ffc66e;--red:#ff7189;--muted:#8296b2;--white:#eaf5ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 68% -12%,#18385b 0,transparent 36%),radial-gradient(ellipse at 8% 85%,#171a42 0,transparent 34%),var(--bg);color:var(--white);font:14px/1.5 "Segoe UI",system-ui,sans-serif;min-height:100vh}
+button{font:inherit;color:inherit;cursor:pointer} .shell{display:grid;grid-template-columns:245px 1fr;min-height:100vh}
+aside{background:#080f1cdd;border-right:1px solid var(--line);padding:24px 16px;display:flex;flex-direction:column;gap:22px}
+.brand{padding:5px 10px 20px;border-bottom:1px solid var(--line)}.sigil{width:42px;height:42px;border:1px solid var(--cyan);border-radius:13px;display:grid;place-items:center;color:var(--cyan);font-size:23px;box-shadow:0 0 24px #51e2ff30;margin-bottom:12px}.brand strong{letter-spacing:.18em;font-size:13px}.brand small{display:block;color:var(--muted);letter-spacing:.14em;font-size:9px;margin-top:3px}
+.nav-label{color:#58718e;font-size:10px;letter-spacing:.2em;padding:0 10px;margin-bottom:6px}.nav button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;background:transparent;border:1px solid transparent;padding:11px 12px;border-radius:10px;color:#93a9c5;margin:2px 0}.nav button.active,.nav button:hover{background:#12243a;border-color:#254768;color:var(--cyan)}.ico{width:22px;text-align:center;font-size:17px}
+.aside-foot{margin-top:auto;border:1px solid var(--line);background:#0d1928;border-radius:12px;padding:13px}.pulse{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);margin-right:7px}
+main{padding:28px clamp(22px,3vw,48px) 40px;max-width:1700px;width:100%;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:26px}.eyebrow{font-size:10px;color:var(--cyan);letter-spacing:.24em;font-weight:700}.top h1{font-size:clamp(25px,3vw,36px);margin:5px 0 2px;letter-spacing:.02em}.sub{color:var(--muted)}.topright{display:flex;align-items:center;gap:10px}.clock{font-variant-numeric:tabular-nums;color:#b8cce4;background:#0d1828;border:1px solid var(--line);padding:9px 13px;border-radius:9px}
+.btn{border:1px solid #285174;background:#10263b;padding:10px 14px;border-radius:9px}.btn.primary{background:linear-gradient(110deg,#12617b,#244e93);border-color:#3ba8d0;box-shadow:0 0 22px #36cfff20}.btn:hover{filter:brightness(1.2)}
+.hero{border:1px solid #24516c;border-radius:16px;padding:24px 26px;background:linear-gradient(110deg,#10263aee,#10172aee 60%,#211d42ee);position:relative;overflow:hidden;margin-bottom:18px}.hero:after{content:"";position:absolute;width:260px;height:260px;border:1px solid #51e2ff30;border-radius:50%;right:9%;top:-150px;box-shadow:0 0 0 25px #51e2ff08,0 0 0 52px #51e2ff05}.hero-row{display:flex;justify-content:space-between;gap:20px;align-items:center;position:relative;z-index:1}.hero h2{font-size:22px;margin:6px 0}.hero p{margin:0;color:#9eb4ce;max-width:630px}.rank{border:1px solid #4d6e91;background:#0b1c2d;padding:13px 18px;border-radius:12px;text-align:center;min-width:132px}.rank b{font-size:25px;color:var(--cyan);display:block}.rank span{font-size:9px;letter-spacing:.16em;color:var(--muted)}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin:18px 0}.metric,.panel,.project{background:linear-gradient(145deg,#101d2e,#0b1422);border:1px solid var(--line);border-radius:13px}.metric{padding:15px 17px}.metric label{font-size:10px;color:var(--muted);letter-spacing:.13em}.metric strong{display:block;font-size:25px;margin:5px 0 0;font-weight:650}.metric small{color:var(--muted)}
+.section-head{display:flex;justify-content:space-between;align-items:end;margin:27px 0 12px}.section-head h3{margin:0;font-size:16px;letter-spacing:.04em}.section-head span{font-size:10px;color:var(--muted);letter-spacing:.12em}
+.projects{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.project{padding:17px;position:relative;overflow:hidden}.project:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--cyan)}.project.purple:before{background:var(--violet)}.project.green:before{background:var(--green)}.project.amber:before{background:var(--amber)}
+.proj-top{display:flex;justify-content:space-between;align-items:center}.proj-icon{font-size:22px}.state{font-size:9px;letter-spacing:.12em;border:1px solid #31516b;border-radius:20px;padding:4px 8px;color:#a6bfd8}.state.live{color:var(--green);border-color:#286b58}.state.pending{color:var(--amber);border-color:#72562b}
+.project h4{font-size:16px;margin:11px 0 3px}.project p{color:var(--muted);font-size:12px;min-height:36px;margin:0 0 13px}.project-foot{display:flex;justify-content:space-between;align-items:center;gap:8px}.project-foot small{color:#7890ad;font-size:10px}.mini{background:#11273a;border:1px solid #284965;border-radius:7px;padding:7px 10px;font-size:11px}.mini:hover{color:var(--cyan)}
+.lower{display:grid;grid-template-columns:1.15fr .85fr;gap:13px;margin-top:14px}.panel{padding:17px}.panel h3{margin:0 0 13px;font-size:14px}.drive{display:grid;grid-template-columns:35px 1fr auto;gap:10px;align-items:center;padding:11px 0;border-top:1px solid #1b2b40}.drive:first-of-type{border-top:0}.drive-icon{font-size:20px}.drive-name b{display:block;font-size:12px}.drive-name small{color:var(--muted);font-size:10px}.bar{height:5px;background:#1a2a3e;border-radius:9px;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--blue))}.drive-size{font-size:10px;color:#a6bbd2;text-align:right}.event{display:flex;gap:10px;padding:10px 0;border-top:1px solid #1b2b40}.event:first-of-type{border:0}.event-icon{width:27px;height:27px;border-radius:8px;background:#172b40;display:grid;place-items:center}.event b{font-size:11px;display:block}.event small{font-size:10px;color:var(--muted)}
+.view{display:none}.view.active{display:block}.placeholder{border:1px dashed #31506e;background:#0d1827;border-radius:13px;padding:24px;color:var(--muted);margin-top:12px}.placeholder strong{color:var(--white);display:block;margin-bottom:6px}
+footer{color:#516985;font-size:10px;margin-top:25px;display:flex;justify-content:space-between;gap:12px}
+@media(max-width:1100px){.shell{grid-template-columns:190px 1fr}.projects{grid-template-columns:repeat(2,1fr)}.metrics{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:760px){.shell{grid-template-columns:1fr}aside{position:static;padding:12px}.brand{display:none}.nav{display:flex;overflow:auto}.nav-label,.aside-foot{display:none}.nav button{white-space:nowrap;width:auto}.top{align-items:flex-start;flex-direction:column}.hero-row{align-items:flex-start;flex-direction:column}.projects,.lower{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside>
+  <div class="brand"><div class="sigil">✧</div><strong>ASHTA UNIVERSE</strong><small>PERSONAL COMMAND DECK · 01</small></div>
+  <div><div class="nav-label">NAVIGATION</div><nav class="nav">
+    <button class="active" data-view="overview"><span class="ico">⌂</span> Pont principal</button>
+    <button data-view="smk"><span class="ico">◈</span> Baie SMK</button>
+    <button data-view="systems"><span class="ico">⌘</span> Systèmes</button>
+    <button data-view="windows"><span class="ico">▣</span> Windows</button>
+    <button data-view="missions"><span class="ico">◎</span> Missions</button>
+    <button data-view="console"><span class="ico">▤</span> Journal système</button>
+  </nav></div>
+  <div class="aside-foot"><div style="font-size:10px;color:#a9bfd8;letter-spacing:.12em"><i class="pulse"></i> STATION LOCALE</div><div style="font-size:10px;color:#7088a5;margin-top:7px">Mode lecture système · Connexions externes à établir</div></div>
+</aside>
+<main>
+<header class="top"><div><div class="eyebrow">COMMAND DECK / SECTOR 01</div><h1 id="pageTitle">Pont principal</h1><div class="sub">Bienvenue dans ton univers de contrôle.</div></div><div class="topright"><div class="clock" id="clock">--:--:--</div><button class="btn primary" id="openSmk">Ouvrir SMK ↗</button></div></header>
+<section class="view active" id="overview">
+  <div class="hero"><div class="hero-row"><div><div class="eyebrow">SYSTÈME CENTRAL · EN LIGNE</div><h2>Tout ton univers, depuis un seul poste.</h2><p>Un cockpit personnel pour accéder à tes projets, surveiller ton PC et organiser les prochaines opérations. Les connexions réelles seront ajoutées progressivement.</p></div><div class="rank"><b>01</b><span>COMMANDANT</span></div></div></div>
+  <div class="metrics">
+    <div class="metric"><label>PROJETS RÉPERTORIÉS</label><strong>03</strong><small>1 espace principal</small></div>
+    <div class="metric"><label>ÉTAT DU POSTE</label><strong id="sysState">…</strong><small id="sysName">Lecture locale</small></div>
+    <div class="metric"><label>MÉMOIRE DISPONIBLE</label><strong id="memFree">…</strong><small id="memTotal">RAM système</small></div>
+    <div class="metric"><label>VOLUMES DÉTECTÉS</label><strong id="driveCount">…</strong><small>Disques Windows</small></div>
+  </div>
+  <div class="section-head"><h3>SECTEURS DU VAISSEAU</h3><span>03 MODULES CARTOGRAPHIÉS</span></div>
+  <div class="projects">
+    <article class="project"><div class="proj-top"><span class="proj-icon">🎮</span><span class="state live">ESPACE EXISTANT</span></div><h4>SMKcompanion</h4><p>Compagnon Twitch/Kick, automatisations, inventaires, Barbe Noire et encyclopédie.</p><div class="project-foot"><small>Baie de contrôle</small><button class="mini" data-open="smk">Accéder ↗</button></div></article>
+    <article class="project purple"><div class="proj-top"><span class="proj-icon">☁️</span><span class="state pending">À CONNECTER</span></div><h4>Cloudflare</h4><p>Worker Kick, passerelle, stockage et diagnostic des services distants.</p><div class="project-foot"><small>Infrastructure</small><button class="mini" data-open="worker">Ouvrir Worker ↗</button></div></article>
+    <article class="project green"><div class="proj-top"><span class="proj-icon">🖥️</span><span class="state live">LECTURE LOCALE</span></div><h4>Windows 11</h4><p>Informations système et volumes détectés. Les actions sur les disques restent désactivées.</p><div class="project-foot"><small>Atelier local</small><button class="mini" data-view="windows">Explorer →</button></div></article>
+  </div>
+  <div class="lower">
+    <section class="panel"><h3>▣ VOLUMES DU POSTE</h3><div id="driveList"><div class="drive"><span class="drive-icon">◌</span><div class="drive-name"><b>Analyse en cours…</b><small>Lecture des volumes Windows</small></div></div></div></section>
+    <section class="panel"><h3>⌁ ACTIVITÉ RÉCENTE</h3>
+      <div class="event"><span class="event-icon">✓</span><div><b>Centre de contrôle initialisé</b><small>Interface locale prête</small></div></div>
+      <div class="event"><span class="event-icon">◈</span><div><b>SMKcompanion détecté</b><small>Dépôt GitHub associé au projet</small></div></div>
+      <div class="event"><span class="event-icon">⌘</span><div><b>Mode système en lecture seule</b><small>Aucune modification du PC</small></div></div>
+    </section>
+  </div>
+</section>
+<section class="view" id="smk">
+  <div class="hero"><div class="eyebrow">SECTEUR 02 · MODULE DE JEU</div><h2>Baie SMKcompanion</h2><p>Le centre de pilotage du compagnon Twitch/Kick. Les commandes de jeu restent dans l'application SMK existante pour le moment.</p></div>
+  <div class="projects">
+    <article class="project"><div class="proj-icon">🟣</div><h4>Twitch</h4><p>Connexion et chat de la chaîne Yotoycarred.</p><button class="mini" data-open="twitch">Ouvrir Twitch ↗</button></article>
+    <article class="project purple"><div class="proj-icon">🟢</div><h4>Kick</h4><p>Connexion, chat et passerelle Worker.</p><button class="mini" data-open="kick">Ouvrir Kick ↗</button></article>
+    <article class="project amber"><div class="proj-icon">⚔️</div><h4>Automatisations & défense</h4><p>Récoltes, séquences et défense Barbe Noire : pilotage via SMKcompanion.</p><button class="mini" data-open="smk">Ouvrir les commandes ↗</button></article>
+  </div>
+  <div class="placeholder"><strong>Interface de pilotage unifiée — prochaine intégration</strong>Le pont local avec SMKcompanion n'est pas encore implémenté. Aucun interrupteur factice ne prétend activer une récolte ou une défense. Le bouton ci-dessus ouvre la vraie interface.</div>
+</section>
+<section class="view" id="systems">
+  <div class="hero"><div class="eyebrow">SECTEUR 03 · INFRASTRUCTURE</div><h2>Systèmes & communications</h2><p>Accès aux services Cloudflare et préparation du diagnostic distant.</p></div>
+  <div class="projects">
+    <article class="project purple"><div class="proj-icon">☁️</div><h4>Worker Kick Auth</h4><p>smk-kick-auth.ashta66.workers.dev</p><button class="mini" data-open="worker">Ouvrir le Worker ↗</button></article>
+    <article class="project"><div class="proj-icon">⌁</div><h4>GitHub</h4><p>Code source et évolutions du compagnon.</p><button class="mini" id="openRepo">Ouvrir le dépôt ↗</button></article>
+  </div>
+  <div class="placeholder"><strong>Diagnostic distant non connecté</strong>Le contrôle des secrets, KV, webhooks et journaux Cloudflare nécessite une intégration API autorisée. Cette version ne lit ni ne modifie les paramètres du compte Cloudflare.</div>
+</section>
+<section class="view" id="windows">
+  <div class="hero"><div class="eyebrow">SECTEUR 04 · ATELIER LOCAL</div><h2>Poste Windows</h2><p>Informations système et volumes détectés sur cette machine. Cette première version est strictement en lecture seule.</p></div>
+  <div class="metrics">
+    <div class="metric"><label>NOM DU POSTE</label><strong id="hostName">—</strong><small>Nom Windows</small></div>
+    <div class="metric"><label>ARCHITECTURE</label><strong id="arch">—</strong><small>Architecture système</small></div>
+    <div class="metric"><label>PROCESSEURS LOGIQUES</label><strong id="cpuCount">—</strong><small>Unités logiques</small></div>
+    <div class="metric"><label>MÉMOIRE TOTALE</label><strong id="memAll">—</strong><small>RAM installée</small></div>
+  </div>
+  <section class="panel"><h3>VOLUMES DÉTECTÉS</h3><div id="driveListFull">Chargement…</div></section>
+  <div class="placeholder"><strong>Opérations sur les disques non disponibles</strong>Formatage, suppression, déplacement et écriture sont volontairement absents. Seule la lecture des volumes est activée.</div>
+</section>
+<section class="view" id="missions">
+  <div class="hero"><div class="eyebrow">SECTEUR 05 · OBJECTIFS</div><h2>Tableau des missions</h2><p>Les objectifs de développement du centre de contrôle.</p></div>
+  <div class="panel" id="missionList">
+    <div class="event"><span class="event-icon">01</span><div><b>Construire le cockpit desktop</b><small>En cours — interface initiale et lecture système</small></div><span class="state live">ACTIF</span></div>
+    <div class="event"><span class="event-icon">02</span><div><b>Connecter les états SMKcompanion</b><small>À faire — pont local sécurisé</small></div><span class="state pending">À FAIRE</span></div>
+    <div class="event"><span class="event-icon">03</span><div><b>Diagnostic Cloudflare</b><small>À faire — API et état Worker</small></div><span class="state pending">À FAIRE</span></div>
+    <div class="event"><span class="event-icon">04</span><div><b>Gestionnaire de projets extensible</b><small>À faire — ajout de projets et connecteurs</small></div><span class="state pending">À FAIRE</span></div>
+  </div>
+</section>
+<section class="view" id="console">
+  <div class="hero"><div class="eyebrow">SECTEUR 06 · TÉLÉMÉTRIE</div><h2>Journal système</h2><p>Événements de cette session de l'application.</p></div>
+  <div class="panel" id="consoleList"><div class="event"><span class="event-icon">✓</span><div><b>Application prête</b><small>Les diagnostics locaux sont disponibles.</small></div></div></div>
+</section>
+<footer><span>ASHTA UNIVERSE · BUILD 0.1.0 · LOCAL DESKTOP</span><span>SECURE MODE · READ ONLY</span></footer>
+</main>
+</div>
+<script>
+const $=s=>document.querySelector(s),fmt=n=>{if(!Number.isFinite(n))return "—";return n>=1024**3?(n/1024**3).toFixed(1)+" Go":(n/1024**2).toFixed(0)+" Mo"},pct=(used,total)=>total?Math.round(used/total*100):0;
+function addLog(title,detail){const el=document.createElement("div");el.className="event";const icon=document.createElement("span");icon.className="event-icon";icon.textContent="·";const wrap=document.createElement("div");const b=document.createElement("b");b.textContent=title;const sm=document.createElement("small");sm.textContent=detail;wrap.append(b,sm);el.append(icon,wrap);$("#consoleList").prepend(el)}
+function renderDrives(drives,target){const box=$(target);if(!drives?.length){box.textContent="Aucun volume accessible détecté.";return}box.innerHTML="";for(const d of drives){const used=Math.max(0,d.size-d.free),row=document.createElement("div");row.className="drive";const ico=document.createElement("span");ico.className="drive-icon";ico.textContent="▣";const name=document.createElement("div");name.className="drive-name";const b=document.createElement("b");b.textContent=d.letter+": "+(d.label||"Volume local");const sm=document.createElement("small");sm.textContent=(d.filesystem||"Système de fichiers inconnu")+" · "+fmt(d.free)+" libres";const bar=document.createElement("div");bar.className="bar";const fill=document.createElement("i");fill.style.width=pct(used,d.size)+"%";bar.append(fill);name.append(b,sm,bar);const size=document.createElement("div");size.className="drive-size";size.textContent=fmt(d.size);row.append(ico,name,size);box.append(row)}}
+async function loadSystem(){try{const s=await window.ashta.getSystemSummary();$("#sysState").textContent="OK";$("#sysName").textContent=s.hostname||"Poste local";$("#hostName").textContent=s.hostname||"—";$("#arch").textContent=s.arch||"—";$("#cpuCount").textContent=s.cpus||"—";$("#memAll").textContent=fmt(s.totalMemory);$("#memFree").textContent=fmt(s.freeMemory);$("#memTotal").textContent="sur "+fmt(s.totalMemory);$("#driveCount").textContent=s.drives.length;renderDrives(s.drives,"#driveList");renderDrives(s.drives,"#driveListFull");addLog("Diagnostic local terminé","Volumes : "+s.drives.length+" · CPU : "+s.cpus+" · "+s.arch); }catch(e){$("#sysState").textContent="—";$("#driveList").textContent="Lecture système indisponible.";$("#driveListFull").textContent="Lecture système indisponible.";addLog("Diagnostic local indisponible",String(e))}}
+const titles={overview:"Pont principal",smk:"Baie SMK",systems:"Systèmes & communications",windows:"Atelier Windows",missions:"Missions",console:"Journal système"};
+function show(id){document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id===id));document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===id));$("#pageTitle").textContent=titles[id]||"ASHTA UNIVERSE"}
+document.addEventListener("click",async e=>{const nav=e.target.closest("[data-view]");if(nav){show(nav.dataset.view);return}const op=e.target.closest("[data-open]");if(op){const r=await window.ashta.open(op.dataset.open);if(!r.ok)addLog("Ouverture refusée",r.error);else addLog("Service ouvert",op.dataset.open);return}});
+$("#openSmk").addEventListener("click",()=>window.ashta.open("smk"));$("#openRepo").addEventListener("click",()=>window.ashta.open("repo").catch(()=>{}));
+setInterval(()=>$("#clock").textContent=new Date().toLocaleTimeString("fr-FR"),1000);$("#clock").textContent=new Date().toLocaleTimeString("fr-FR");
+loadSystem();
+</script>
+</body></html>
