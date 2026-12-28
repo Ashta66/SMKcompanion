@@ -1,0 +1,36 @@
+name: Build ASHTA UNIVERSE Desktop
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "desktop-control-center/**"
+      - ".github/workflows/build-desktop.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop-control-center
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Build Windows installer
+        run: npm run dist:win
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ASHTA-UNIVERSE-Windows-Installer
+          path: desktop-control-center/release/*.exe
+          if-no-files-found: error
+          retention-days: 14
