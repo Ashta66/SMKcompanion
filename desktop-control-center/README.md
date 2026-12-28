@@ -22,11 +22,12 @@ npm run dist:win
 L'installateur NSIS est produit dans `release/`.
 
 ## Projets répertoriés
-- SMKcompanion — accès à l'application existante.
-- GAYCHA CLub — projet ajouté, adresse et connecteurs à configurer.
-- Terra Nova — projet ajouté, adresse et connecteurs à configurer.
+- SMKcompanion — compagnon Twitch/Kick.
+- GAYCHA Club — jeu de cartes à collectionner, boosters, échanges, énigmes et catalogue de lieux LGBTQ+ (Supabase).
+- TERRA NOVA — jeu de grande stratégie historique et simulation mondiale.
+- Voyage Madrid — carnet de voyage web/PWA, carte hors ligne et sauvegardes locales.
 - Cloudflare — accès au Worker connu; diagnostic API à raccorder.
-- Poste Windows — résumé système et inventaire des volumes en lecture seule.
+- Poste Windows 10 — résumé système et inventaire des volumes en lecture seule.
 
 ## Console d'instructions
 L'utilisateur choisit un projet, rédige une directive et génère un brief contextualisé copié dans le presse-papiers Windows. Cette fonction est un dispatch préparatoire : elle ne prétend pas envoyer ou exécuter des actions dans un service distant tant que le connecteur du projet n'est pas configuré.
@@ -37,9 +38,13 @@ L'utilisateur choisit un projet, rédige une directive et génère un brief cont
 - Le pont Electron expose uniquement des actions explicitement autorisées.
 - Les projets non connectés sont signalés comme tels; aucune fausse télémétrie n'est affichée.
 
+## Équipes et revues de projets
+Le tableau de bord présente des cellules spécialisées pour GAYCHA Club, TERRA NOVA, SMKcompanion et Voyage Madrid, ainsi qu'une cellule transverse qualité/sécurité. Une revue multi-projets récurrente est planifiée dans ChatGPT chaque lundi vers 09:00 (Europe/Paris). Elle examine le code, la documentation, les PR, les issues et la CI, puis propose un backlog priorisé. Les petits correctifs sûrs peuvent être préparés sur des branches dédiées et proposés par PR.
+
+Les équipes ne fusionnent jamais une PR, ne déploient pas, ne publient pas de contenu et ne modifient pas les données de production sans accord explicite. Les règles propres à chaque dépôt restent applicables.
+
 ## Prochaines intégrations
-1. Relier les dépôts, sites et outils de GAYCHA CLub et Terra Nova.
-2. Ajouter un adaptateur d'instructions par projet (API, agent, dépôt ou workflow).
-3. Ajouter une file de tâches, leur état, les retours et les journaux.
-4. Relier SMKcompanion à ses états réels et commandes autorisées.
-5. Ajouter le diagnostic Cloudflare via une connexion autorisée.
+1. Ajouter des connecteurs d'état et d'exécution par projet.
+2. Ajouter une file locale persistante de tâches, retours et journaux.
+3. Relier SMKcompanion à ses états réels et commandes autorisées.
+4. Ajouter le diagnostic Cloudflare via une connexion autorisée.
